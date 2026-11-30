@@ -1113,7 +1113,7 @@ export function renderPage(root: HTMLElement, base: Tree, opts: PageOptions): Pa
       publish = { ...publish, map: "working", message: "" };
       paint();
       try {
-        const onMap = await putOnMap(publish.fileUrl, replaces);
+        const onMap = await (replaces ? putOnMap(publish.fileUrl, replaces) : putOnMap(publish.fileUrl));
         publish = { ...publish, map: "done", onMap };
         arrived = true;
       } catch (err) {
