@@ -75,23 +75,38 @@ export function idFromAnswer(body: { id?: unknown; space_uri?: unknown }): strin
   return idFromSpaceUri(body.space_uri);
 }
 
-/** Registers the file's address on the map. Throws `map-refused` (the map read the file and said no) or `map-down`. */
-export async function registerOnMap(fileUrl: string, fetchImpl: Fetch = (u, i) => fetch(u, i)): Promise<string> {
+/** A web address, or null: what the map says is only ever shown and fetched as one. */
+const webAddress = (v: unknown): string | null => (typeof v === "string" && /^https?:\/\/\S+$/i.test(v) ? v : null);
+
+/** The map's 409s that mean "the old file doesn't name this address in `mom.movedTo` yet" (map #85). */
+const MOVE_UNPROVEN = new Set(["moved_to_missing", "moved_to_mismatch", "replaces_unreachable"]);
+
+/**
+ * Registers the file's address on the map. Throws `map-refused` (the map read the file and said no) or `map-down`.
+ * `replaces` (#87): the old file this one takes over; the map moves its record here once that file holds
+ * `"mom": { "movedTo": <fileUrl> }`, and keeps the same id and pin.
+ */
+export async function registerOnMap(fileUrl: string, fetchImpl: Fetch = (u, i) => fetch(u, i), replaces?: string): Promise<string> {
   const res = await ask(
     fetchImpl,
     "/api/register-url",
-    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: fileUrl }) },
+    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(replaces ? { url: fileUrl, replaces } : { url: fileUrl }) },
     REGISTER_TIMEOUT_MS
   );
   if (res.status === 422) {
     throw new PublishError("map-refused", `The map read the file and did not take it (422): ${await res.text().catch(() => "")}`, 422);
   }
-  // 409 (map #85): a name the map holds from another address, or a move it can't prove. Home sends no move
-  // (`replaces`), so a clash is the one it meets; any other 409 is the map saying no, never the map being down.
+  // 409 (map #85): a name the map holds from another address (it says which, `replaces`), or a move it can't
+  // prove yet; any other 409 is the map saying no, never the map being down.
   if (res.status === 409) {
-    const said = (await res.json().catch(() => null)) as { detail?: { error?: unknown } } | null;
-    if (said?.detail?.error === "name_taken") {
-      throw new PublishError("map-name-taken", "The map holds a space of that name from another address (409 name_taken).", 409);
+    const said = (await res.json().catch(() => null)) as { detail?: { error?: unknown; replaces?: unknown } } | null;
+    const error = said?.detail?.error;
+    if (error === "name_taken") {
+      const from = webAddress(said?.detail?.replaces);
+      throw new PublishError("map-name-taken", "The map holds a space of that name from another address (409 name_taken).", 409, [], null, from);
+    }
+    if (replaces && typeof error === "string" && MOVE_UNPROVEN.has(error)) {
+      throw new PublishError("map-move-unproven", `The map can't prove the move yet (409 ${error}).`, 409, [], null, replaces);
     }
     throw new PublishError("map-refused", `The map did not take the file (409): ${String(said?.detail?.error ?? "")}`, 409);
   }
@@ -127,9 +142,10 @@ const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export async function putOnMap(
   fileUrl: string,
   fetchImpl: Fetch = (u, i) => fetch(u, i),
-  wait = { total: PIN_WAIT_MS, every: PIN_EVERY_MS }
+  wait = { total: PIN_WAIT_MS, every: PIN_EVERY_MS },
+  replaces?: string
 ): Promise<OnMap> {
-  const id = await registerOnMap(fileUrl, fetchImpl);
+  const id = await registerOnMap(fileUrl, fetchImpl, replaces);
   const until = Date.now() + wait.total;
   let pin: Pin | null = null;
   for (;;) {
@@ -199,3 +215,26 @@ export async function rereadOnMap(
   }
   return { onMap: { id, link: mapLink(id), pin }, caughtUp: caught(pin) };
 }
+
+/**
+ * The old file with the move written in (#87): `mom.movedTo` set to the new address, everything else as it was.
+ * Offered as a download, so the file is replaced whole and never hand-edited into broken JSON. Throws on a
+ * file that isn't a JSON object (a Turtle file, a page): then the line is added by hand.
+ */
+export function withMovedTo(oldJson: string, newUrl: string): string {
+  const parsed: unknown = JSON.parse(oldJson);
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("Not a JSON object.");
+  const file = parsed as Record<string, unknown>;
+  const mom = file.mom && typeof file.mom === "object" && !Array.isArray(file.mom) ? (file.mom as Record<string, unknown>) : {};
+  return JSON.stringify({ ...file, mom: { ...mom, movedTo: newUrl } }, null, 2) + "\n";
+}
+
+/** The name the downloaded file keeps: the old one's, so it goes back in the same place. */
+export const fileNameOf = (url: string): string => {
+  try {
+    const last = decodeURIComponent(new URL(url).pathname.split("/").pop() ?? "");
+    return /^[\w.-]+\.json$/i.test(last) ? last : "spaceapi.json";
+  } catch {
+    return "spaceapi.json";
+  }
+};

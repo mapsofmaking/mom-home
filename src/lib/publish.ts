@@ -41,6 +41,8 @@ export type PublishCode =
   | "map-refused"
   /** The map holds a space of that name from another address (409 `name_taken`, map #85): pressing again won't change it. */
   | "map-name-taken"
+  /** The move from the old file isn't proven yet: the map doesn't find `mom.movedTo` naming this address there (#87). */
+  | "map-move-unproven"
   /** The map's register answered with an error. */
   | "map-down"
   /** The write went out, but reading it back failed: it may well be there (tile C, 14.6). */
@@ -58,14 +60,18 @@ export class PublishError extends Error {
   readonly missing: SpaceFileProblem[];
   /** For "not-public": whether the rules were already public before this press (then pressing again won't help). */
   readonly rulesWere: "made-public" | "already-public" | null;
+  /** For "map-name-taken" and "map-move-unproven": the address the map holds that name from (#87), when it says. */
+  readonly moveFrom: string | null;
   constructor(
     code: PublishCode,
     message: string,
     status: number | null = null,
     missing: SpaceFileProblem[] = [],
-    rulesWere: "made-public" | "already-public" | null = null
+    rulesWere: "made-public" | "already-public" | null = null,
+    moveFrom: string | null = null
   ) {
     super(message);
+    this.moveFrom = moveFrom;
     this.rulesWere = rulesWere;
     this.name = "PublishError";
     this.code = code;

@@ -19,7 +19,8 @@ export const PUBLISH_UI_KEYS = [
   "uiMissingPin", "uiMissingArea", "uiPublishExpired", "uiPublishUnreachable", "uiPublishRefused", "uiPublishUnreadable",
   "uiStepPublic", "uiStepPublicWorking", "uiStepPublicDone", "uiStepPublicAlready", "uiPublicUnknown", "uiPublicNotPublic",
   "uiPublicBlocked", "uiPublicWider", "uiPublicNoControl", "uiPublicConflict", "uiPublicGone", "uiPublicNoWac",
-  "uiStepMap", "uiStepMapWorking", "uiStepMapDone", "uiMapRefused", "uiMapNameTaken", "uiMapDown", "uiOnMapLive", "uiPinLate",
+  "uiStepMap", "uiStepMapWorking", "uiStepMapDone", "uiMapRefused", "uiMapNameTaken", "uiMapDown",
+  "uiMapMoveFrom", "uiMapMoveCopy", "uiMapMoveDownload", "uiMapMoveDownloadGo", "uiMapMoveNoDownload", "uiMapMoveCheck", "uiMapMoveNotYet", "uiOnMapLive", "uiPinLate",
   "uiFileAddress", "uiCopy", "uiCopied", "uiSeeOnMap",
 ] as const;
 export type PublishUiKey = (typeof PUBLISH_UI_KEYS)[number];
@@ -49,10 +50,12 @@ export interface PublishState {
   onMap: OnMap | null;
   /** The file's address, for the threshold. */
   fileUrl: string;
+  /** The old file the map holds this name from (#87): the move is offered from it. Empty when the map didn't say. */
+  moveFrom: string;
 }
 
 export const IDLE: PublishState = {
-  file: "idle", pub: "idle", pubLine: "", message: "", fileLine: "", dropped: "", failedCode: null, map: "idle", onMap: null, fileUrl: "",
+  file: "idle", pub: "idle", pubLine: "", message: "", fileLine: "", dropped: "", failedCode: null, map: "idle", onMap: null, fileUrl: "", moveFrom: "",
 };
 
 /** All three steps done: the threshold shows instead of the steps. */
@@ -71,7 +74,29 @@ const marker = (state: StepState) =>
  * The map kept another record of this name (409 name_taken): pressing again asks the same question and gets the
  * same answer, so the button goes (#82). A reload brings it back, for when the other record has gone.
  */
-export const nameTaken = (s: PublishState) => s.map === "failed" && s.failedCode === "map-name-taken";
+export const nameTaken = (s: PublishState) =>
+  s.map === "failed" && (s.failedCode === "map-name-taken" || s.failedCode === "map-move-unproven");
+
+/** The line the old file needs (#87), as it is copied: at its top level, or its `movedTo` inside an existing "mom". */
+export const movedToLine = (fileUrl: string) => `"mom": { "movedTo": ${JSON.stringify(fileUrl)} }`;
+
+/**
+ * name_taken with the old address known (#87): the way to move. The line to add to the old file (copied), the
+ * old file with it written in (a download, so nobody hand-edits JSON), and one button once it's in place.
+ * Editing the old file stays the space's: home never writes where the map reads it from.
+ */
+function renderMove(ui: ReturnType<typeof publishWords>, state: PublishState): string {
+  const line = movedToLine(state.fileUrl);
+  return `
+    <p class="wb-aside" id="publish-status" role="status" tabindex="-1">${esc(state.message)}</p>
+    <button type="button" class="copyable" id="copy-moved" data-copy="${esc(line)}" aria-label="${esc(ui("uiMapMoveCopy"))}: ${esc(line)}">${esc(line)}${COPY_ICON}</button>
+    <p class="wb-aside">${esc(ui("uiMapMoveDownload"))}</p>
+    <p class="wb-aside" id="move-status" role="status"></p>
+    <div class="wb-form-actions">
+      <button type="button" class="btn btn-ghost" id="move-download">${esc(ui("uiMapMoveDownloadGo"))}</button>
+      <button type="button" class="btn btn-primary wb-cta" id="move-check">${esc(ui("uiMapMoveCheck"))}</button>
+    </div>`;
+}
 
 /** Bernard's line above the panel: `before` until the file is written, then that it is (#82). */
 export const publishLead = (tile: Pick<Tile, "lines">, state: PublishState | null | undefined, before: string | undefined) =>
@@ -101,6 +126,7 @@ export function renderPublishPanel(tile: Tile, state: PublishState): string {
   const status = failed ? state.message : state.dropped;
   // name_taken is not an error to fix here: said quietly, with no button (#74, #82).
   const taken = nameTaken(state);
+  if (taken && state.moveFrom) return `${steps}${renderMove(ui, state)}`;
   return `${steps}
     <p class="${failed && !taken ? "hint is-error" : "wb-aside"}" id="publish-status" role="status" tabindex="-1">${esc(status)}</p>
     ${taken ? "" : `<div class="wb-form-actions"><button type="button" class="btn btn-primary wb-cta" id="publish-go"${

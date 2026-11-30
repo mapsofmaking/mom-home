@@ -203,6 +203,15 @@
   onb:uiMapRefused "The map read your file and didn't take it. Check the description in the first tile, then press again."@en ;
   onb:uiMapNameTaken "A space with this name is already on the map, from another address, so the map kept that one. Your network can confirm you're that space."@en ;
   onb:uiMapNameTakenForNetwork "A network with this name is already on the map, from another address, so the map kept that one."@en ;
+  # #87: name_taken, and the map says which file holds the name. If that old file is theirs, the space moves from it.
+  onb:uiMapMoveFrom "A space with this name is already on the map, from {address}. If that file is yours, move it here: add this line at its top level (or just the movedTo line inside its \"mom\" block if it has one), then check again."@en ;
+  onb:uiMapMoveFromForNetwork "A network with this name is already on the map, from {address}. If that file is yours, move it here: add this line at its top level (or just the movedTo line inside its \"mom\" block if it has one), then check again."@en ;
+  onb:uiMapMoveCopy "Copy the line"@en ;
+  onb:uiMapMoveDownload "Or download that file with the line already in it, and put it in place of the old one."@en ;
+  onb:uiMapMoveDownloadGo "Download it with the line"@en ;
+  onb:uiMapMoveNoDownload "That file can't be read from here. Add the line by hand."@en ;
+  onb:uiMapMoveCheck "It's added: check again"@en ;
+  onb:uiMapMoveNotYet "The map doesn't see the line in {address} yet. A file can take a few minutes to change online: check again in a moment."@en ;
   onb:uiMapDown "The map isn't answering right now. Your file is in your pod and public: press again in a moment."@en ;
   onb:uiOnMapLive "On the map, live"@en ;
   onb:uiPinLate "The map is still drawing your pin. It shows there in a minute."@en ;
