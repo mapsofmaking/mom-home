@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { idFromSpaceUri, lookupOnMap, mapLink, putOnMap, readPin, readPublished, registerOnMap, rereadOnMap } from "./onmap";
+import { fileNameOf, idFromSpaceUri, lookupOnMap, mapLink, putOnMap, readPin, readPublished, registerOnMap, rereadOnMap, withMovedTo } from "./onmap";
 
 const FILE = "https://weld-done.pod.example/space.ttl";
 type Call = { url: string; init?: RequestInit };
@@ -60,6 +60,36 @@ describe("on the map (14.4 S3, #13)", () => {
     await expect(registerOnMap(FILE, said({ error: "name_taken", id: "weld-done", add: { mom: { movedTo: FILE } } }))).rejects.toMatchObject({ code: "map-name-taken", status: 409 });
     await expect(registerOnMap(FILE, said({ error: "kind_changed" }))).rejects.toMatchObject({ code: "map-refused", status: 409 });
     await expect(registerOnMap(FILE, fakeMap({ register: () => new Response("not json", { status: 409 }) }).fetchImpl)).rejects.toMatchObject({ code: "map-refused" });
+  });
+
+  it("name_taken carries the old address the map holds the name from, a web address only (#87)", async () => {
+    const OLD = "https://pod.example/shared/openfab.json";
+    const said = (detail: object) => fakeMap({ register: () => new Response(JSON.stringify({ detail }), { status: 409 }) }).fetchImpl;
+    await expect(registerOnMap(FILE, said({ error: "name_taken", id: "openfab", replaces: OLD }))).rejects.toMatchObject({ code: "map-name-taken", moveFrom: OLD });
+    await expect(registerOnMap(FILE, said({ error: "name_taken", replaces: "javascript:alert(1)" }))).rejects.toMatchObject({ code: "map-name-taken", moveFrom: null });
+  });
+
+  it("sends replaces when asked, and tells a move not proven yet apart from a refusal (#87)", async () => {
+    const OLD = "https://pod.example/shared/openfab.json";
+    const map = fakeMap();
+    await registerOnMap(FILE, map.fetchImpl, OLD);
+    expect(JSON.parse(String(map.calls[0].init?.body))).toEqual({ url: FILE, replaces: OLD });
+    const said = (detail: object) => fakeMap({ register: () => new Response(JSON.stringify({ detail }), { status: 409 }) }).fetchImpl;
+    for (const error of ["moved_to_missing", "moved_to_mismatch", "replaces_unreachable"]) {
+      await expect(registerOnMap(FILE, said({ error }), OLD)).rejects.toMatchObject({ code: "map-move-unproven", moveFrom: OLD });
+    }
+    await expect(registerOnMap(FILE, said({ error: "kind_changed" }), OLD)).rejects.toMatchObject({ code: "map-refused" });
+  });
+
+  it("writes movedTo into the old file, keeping everything else, and names it as before (#87)", () => {
+    const old = JSON.stringify({ space: "OpenFab", mom: { sdgs: [4], movedTo: "x" }, api_compatibility: ["15"] });
+    const next = JSON.parse(withMovedTo(old, FILE));
+    expect(next).toEqual({ space: "OpenFab", mom: { sdgs: [4], movedTo: FILE }, api_compatibility: ["15"] });
+    expect(JSON.parse(withMovedTo(JSON.stringify({ space: "A" }), FILE)).mom).toEqual({ movedTo: FILE });
+    expect(() => withMovedTo("@prefix x: <y> .", FILE)).toThrow();
+    expect(() => withMovedTo("[1]", FILE)).toThrow();
+    expect(fileNameOf("https://pod.example/shared/MoM/openfab.json")).toBe("openfab.json");
+    expect(fileNameOf("https://example.org/spaceapi")).toBe("spaceapi.json");
   });
 
   it("reads the pin as the map draws it; not drawn yet is null, not an error", async () => {

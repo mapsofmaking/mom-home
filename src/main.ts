@@ -211,8 +211,8 @@ function renderWorkbenchView(
       : undefined,
     makePublic: pod ? () => makeSpacePublic(spaceFileUrl(pod.root), pod.webId) : undefined,
     putOnMap: pod
-      ? async (fileUrl) => {
-          const onMap = await putOnMap(fileUrl);
+      ? async (fileUrl, replaces) => {
+          const onMap = await putOnMap(fileUrl, undefined, undefined, replaces);
           // The Type Index goes last (story Dev Notes): the pod says "published" once the map has it.
           listSpace(pod.webId, pod.root, fileUrl);
           return onMap;

@@ -34,6 +34,7 @@ import { readOffers, type Offers } from "../lib/provider";
 import { AccountError, createAccount, pendingEmail, type NewAccount, type SignUp } from "../lib/register";
 import { markPodMade, type PodMade } from "../lib/handoff";
 import type { MapReread, OnMap, Pin } from "../lib/onmap";
+import { fileNameOf, withMovedTo } from "../lib/onmap";
 import { PublishError, type FileResult, type PublicResult } from "../lib/publish";
 import { IDLE, publishLead, publishWords, renderPublishPanel, type PublishState } from "./publish";
 import { hoursIdle, hoursWords, renderHoursPanel, renderMapSteps, type HoursState } from "./hours";
@@ -136,7 +137,8 @@ export interface PageOptions {
   /** Step 2 (S2, #12): anyone can read the space file, the rest of the pod stays private. */
   makePublic?: () => Promise<PublicResult>;
   /** Step 3 (S3, #13): register the file's address on the map, and read the pin back. */
-  putOnMap?: (fileUrl: string) => Promise<OnMap>;
+  /** `replaces` (#87): the old file the map moves its record from, once that file names this one in `mom.movedTo`. */
+  putOnMap?: (fileUrl: string, replaces?: string) => Promise<OnMap>;
   /** Signed in with the space already on the map (#14): tile B opens on the threshold. */
   published?: { fileUrl: string; onMap: OnMap } | null;
   /**
@@ -876,8 +878,12 @@ export function renderPage(root: HTMLElement, base: Tree, opts: PageOptions): Pa
       step.querySelector<HTMLInputElement>("#f-name")?.focus();
     } else if (target.id === "publish-go") {
       void runPublish();
-    } else if (target.id === "copy-address") {
-      const said = step.querySelector<HTMLElement>("#copy-status");
+    } else if (target.id === "move-check" && publish.moveFrom) {
+      void runPublish(publish.moveFrom);
+    } else if (target.id === "move-download" && publish.moveFrom) {
+      void downloadMoved(publish.moveFrom, publish.fileUrl);
+    } else if (target.id === "copy-address" || target.id === "copy-moved") {
+      const said = step.querySelector<HTMLElement>(target.id === "copy-moved" ? "#move-status" : "#copy-status");
       const ui = publishWords(tree.tiles.find((t) => t.act === "threshold"));
       // The address is on screen as text either way: a refused clipboard costs the shortcut, not the address.
       void navigator.clipboard
@@ -986,7 +992,32 @@ export function renderPage(root: HTMLElement, base: Tree, opts: PageOptions): Pa
    * "Put it on the map" (14.4). The panel is redrawn in place, never the screen, so nothing moves under the
    * coordinator while a step runs; one press at a time. Each failure is said with its one way forward (AC5).
    */
-  const runPublish = async () => {
+  /**
+   * The old file with `mom.movedTo` written in, as a download (#87). Read from the browser: a file the browser may
+   * not read (no CORS) or that isn't JSON is said once, and the line above is added by hand.
+   */
+  const downloadMoved = async (from: string, to: string) => {
+    const ui = publishWords(tree.tiles.find((t) => t.act === "threshold"));
+    const said = () => step.querySelector<HTMLElement>("#move-status");
+    try {
+      const res = await fetch(from, { cache: "no-store", headers: { Accept: "application/json" } });
+      if (!res.ok) throw new Error(String(res.status));
+      const json = withMovedTo(await res.text(), to);
+      const url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = fileNameOf(from);
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 0);
+      const el = said();
+      if (el) el.textContent = "";
+    } catch {
+      const el = said();
+      if (el) el.textContent = ui("uiMapMoveNoDownload");
+    }
+  };
+
+  const runPublish = async (replaces?: string) => {
     const tile = tree.tiles.find((t) => t.act === "threshold")!;
     const ui = publishWords(tile);
     const paint = (focus = false) => {
@@ -1009,7 +1040,12 @@ export function renderPage(root: HTMLElement, base: Tree, opts: PageOptions): Pa
       const missing = e.missing.map((m) => ui(({ name: "uiMissingName", town: "uiMissingTown", country: "uiMissingCountry", pin: "uiMissingPin", area: "uiMissingArea" } as const)[m]));
       const status = String(e.status ?? "no status");
       // The map's own failures: its silence is not the pod's.
-      if (stepName === "map") return ui(e.code === "map-name-taken" ? "uiMapNameTaken" : e.code === "map-refused" ? "uiMapRefused" : "uiMapDown");
+      if (stepName === "map") {
+        // name_taken with the old address (#87): the move, from that file; without it, the quiet line as before.
+        if (e.code === "map-name-taken" && e.moveFrom) return ui("uiMapMoveFrom", { address: e.moveFrom });
+        if (e.code === "map-move-unproven") return ui("uiMapMoveNotYet", { address: e.moveFrom ?? "" });
+        return ui(e.code === "map-name-taken" ? "uiMapNameTaken" : e.code === "map-refused" ? "uiMapRefused" : "uiMapDown");
+      }
       switch (e.code) {
         case "incomplete": return ui("uiPublishIncomplete", { missing: missing.join(", ") });
         case "expired": return ui("uiPublishExpired");
@@ -1077,12 +1113,12 @@ export function renderPage(root: HTMLElement, base: Tree, opts: PageOptions): Pa
       publish = { ...publish, map: "working", message: "" };
       paint();
       try {
-        const onMap = await putOnMap(publish.fileUrl);
+        const onMap = await (replaces ? putOnMap(publish.fileUrl, replaces) : putOnMap(publish.fileUrl));
         publish = { ...publish, map: "done", onMap };
         arrived = true;
       } catch (err) {
         const e = asError(err);
-        publish = { ...publish, map: "failed", message: say(e, "map"), failedCode: e.code };
+        publish = { ...publish, map: "failed", message: say(e, "map"), failedCode: e.code, moveFrom: e.moveFrom ?? "" };
       }
     } finally {
       publishing = false;

@@ -390,6 +390,32 @@ describe("on the map, and the threshold (14.4 S3, #13; AC4, AC4b)", () => {
     expect(putOnMap).toHaveBeenCalledTimes(1);
   });
 
+  it("name_taken with the old address offers the move: the line, the download, and check again with replaces (#87)", async () => {
+    const OLD = "https://pod.example/shared/openfab.json";
+    let n = 0;
+    const putOnMap = vi.fn(async (_url: string, replaces?: string): Promise<OnMap> => {
+      n++;
+      if (!replaces) throw new PublishError("map-name-taken", "x", 409, [], null, OLD);
+      if (n === 2) throw new PublishError("map-move-unproven", "x", 409, [], null, replaces);
+      return { id: "openfab", link: "https://mapsofmaking.org/?space=openfab", pin: null };
+    });
+    const publishSpace = vi.fn(async () => ok());
+    const root = open(publishSpace, { putOnMap });
+    await go(root);
+    expect(text(root, "#publish-status")).toBe(keep.ui.uiMapMoveFrom.replace("{address}", OLD));
+    expect(root.querySelector<HTMLElement>("#copy-moved")!.dataset.copy).toBe(`"mom": { "movedTo": "${URL_}" }`);
+    expect(root.querySelector("#move-download")).not.toBeNull();
+    expect(root.querySelector("#publish-go")).toBeNull();
+    root.querySelector<HTMLButtonElement>("#move-check")!.click();
+    await vi.waitFor(() => expect(putOnMap).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(text(root, "#publish-status")).toBe(keep.ui.uiMapMoveNotYet.replace("{address}", OLD)));
+    expect(putOnMap).toHaveBeenLastCalledWith(URL_, OLD);
+    root.querySelector<HTMLButtonElement>("#move-check")!.click();
+    await vi.waitFor(() => expect(root.querySelector("#move-check")).toBeNull());
+    expect(putOnMap).toHaveBeenCalledTimes(3);
+    expect(publishSpace).toHaveBeenCalledTimes(1);
+  });
+
   it("right after the sign-in, the pod-ready line gives way once the file is written (#82)", async () => {
     const root = open(vi.fn(async () => ok()), {
       podReady: { webId: "https://weld-done.pod.example/profile/card#me", pod: "https://weld-done.pod.example/" },
