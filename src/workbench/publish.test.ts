@@ -400,8 +400,11 @@ describe("on the map, and the threshold (14.4 S3, #13; AC4, AC4b)", () => {
       return { id: "openfab", link: "https://mapsofmaking.org/?space=openfab", pin: null };
     });
     const publishSpace = vi.fn(async () => ok());
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 200 }));
     const root = open(publishSpace, { putOnMap });
     await go(root);
+    await vi.waitFor(() => expect(root.querySelector("#move-download")).not.toBeNull());
+    fetchMock.mockRestore();
     expect(text(root, "#publish-status")).toBe(keep.ui.uiMapMoveFrom.replace("{address}", OLD));
     expect(root.querySelector<HTMLElement>("#copy-moved")!.dataset.copy).toBe(`"mom": { "movedTo": "${URL_}" }`);
     expect(root.querySelector("#move-download")).not.toBeNull();
@@ -414,6 +417,33 @@ describe("on the map, and the threshold (14.4 S3, #13; AC4, AC4b)", () => {
     await vi.waitFor(() => expect(root.querySelector("#move-check")).toBeNull());
     expect(putOnMap).toHaveBeenCalledTimes(3);
     expect(publishSpace).toHaveBeenCalledTimes(1);
+  });
+
+  it("name_taken with an old file the map can't read as JSON offers no move: one quiet line, no button (unreadable, not-json)", async () => {
+    const OLD = "https://pod.example/space.ttl";
+    for (const [body, status, key] of [["", 401, "uiMapMoveUnreadable"], ["@prefix a: <x> .", 200, "uiMapMoveNotJson"]] as const) {
+      const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(body, { status }));
+      const putOnMap = vi.fn(async (): Promise<OnMap> => { throw new PublishError("map-name-taken", "x", 409, [], null, OLD); });
+      const root = open(vi.fn(async () => ok()), { putOnMap });
+      await go(root);
+      await vi.waitFor(() => expect(text(root, "#publish-status")).toBe((keep.ui as Record<string, string>)[key].replace("{address}", OLD)));
+      for (const id of ["#copy-moved", "#move-download", "#move-check", "#publish-go"]) expect(root.querySelector(id)).toBeNull();
+      fetchMock.mockRestore();
+    }
+  });
+
+  it("while the old file is being looked at, the move shows without the download", async () => {
+    const OLD = "https://pod.example/space.json";
+    let release!: (r: Response) => void;
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(() => new Promise<Response>((r) => { release = r; }));
+    const putOnMap = vi.fn(async (): Promise<OnMap> => { throw new PublishError("map-name-taken", "x", 409, [], null, OLD); });
+    const root = open(vi.fn(async () => ok()), { putOnMap });
+    await go(root);
+    expect(root.querySelector("#copy-moved")).not.toBeNull();
+    expect(root.querySelector("#move-download")).toBeNull();
+    release(new Response("{}", { status: 200 }));
+    await vi.waitFor(() => expect(root.querySelector("#move-download")).not.toBeNull());
+    fetchMock.mockRestore();
   });
 
   it("right after the sign-in, the pod-ready line gives way once the file is written (#82)", async () => {

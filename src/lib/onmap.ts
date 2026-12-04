@@ -229,6 +229,25 @@ export function withMovedTo(oldJson: string, newUrl: string): string {
   return JSON.stringify({ ...file, mom: { ...mom, movedTo: newUrl } }, null, 2) + "\n";
 }
 
+/** What the old file can do for a move (#87): "movable" it is a JSON object the line can go in; "unreadable" it answered an error or couldn't be reached from here; "not-json" it reads, but isn't JSON (Turtle, a page). */
+export type MoveSource = "movable" | "unreadable" | "not-json";
+
+/** One anonymous look at the old file, the way the download will read it, so the move is only offered where it can work. */
+export async function probeMoveSource(url: string, fetchImpl: Fetch = (u, i) => fetch(u, i), timeoutMs = 8_000): Promise<MoveSource> {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), timeoutMs);
+  try {
+    const res = await fetchImpl(url, { cache: "no-store", headers: { Accept: "application/json" }, signal: ctl.signal });
+    if (!res.ok) return "unreadable";
+    const parsed: unknown = JSON.parse(await res.text());
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? "movable" : "not-json";
+  } catch (e) {
+    return e instanceof SyntaxError ? "not-json" : "unreadable";
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** The name the downloaded file keeps: the old one's, so it goes back in the same place. */
 export const fileNameOf = (url: string): string => {
   try {

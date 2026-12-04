@@ -6,7 +6,7 @@
  * What each step says, and each failure with its one way forward (AC5), is the
  * tree's (`onb:ui*` on `:keep`); this file decides which line, never what it says.
  */
-import type { OnMap } from "../lib/onmap";
+import type { MoveSource, OnMap } from "../lib/onmap";
 import type { Tile } from "../tree/parse";
 import { bernard, esc } from "./html";
 import { tileUi } from "./tilewords";
@@ -20,7 +20,7 @@ export const PUBLISH_UI_KEYS = [
   "uiStepPublic", "uiStepPublicWorking", "uiStepPublicDone", "uiStepPublicAlready", "uiPublicUnknown", "uiPublicNotPublic",
   "uiPublicBlocked", "uiPublicWider", "uiPublicNoControl", "uiPublicConflict", "uiPublicGone", "uiPublicNoWac",
   "uiStepMap", "uiStepMapWorking", "uiStepMapDone", "uiMapRefused", "uiMapNameTaken", "uiMapDown",
-  "uiMapMoveFrom", "uiMapMoveCopy", "uiMapMoveDownload", "uiMapMoveDownloadGo", "uiMapMoveNoDownload", "uiMapMoveCheck", "uiMapMoveNotYet", "uiOnMapLive", "uiPinLate",
+  "uiMapMoveFrom", "uiMapMoveCopy", "uiMapMoveDownload", "uiMapMoveDownloadGo", "uiMapMoveNoDownload", "uiMapMoveCheck", "uiMapMoveNotYet", "uiMapMoveUnreadable", "uiMapMoveNotJson", "uiOnMapLive", "uiPinLate",
   "uiFileAddress", "uiCopy", "uiCopied", "uiSeeOnMap",
 ] as const;
 export type PublishUiKey = (typeof PUBLISH_UI_KEYS)[number];
@@ -52,10 +52,12 @@ export interface PublishState {
   fileUrl: string;
   /** The old file the map holds this name from (#87): the move is offered from it. Empty when the map didn't say. */
   moveFrom: string;
+  /** What that old file turned out to be (probed once from here); "unknown" until the probe answers. */
+  moveSource: MoveSource | "unknown";
 }
 
 export const IDLE: PublishState = {
-  file: "idle", pub: "idle", pubLine: "", message: "", fileLine: "", dropped: "", failedCode: null, map: "idle", onMap: null, fileUrl: "", moveFrom: "",
+  file: "idle", pub: "idle", pubLine: "", message: "", fileLine: "", dropped: "", failedCode: null, map: "idle", onMap: null, fileUrl: "", moveFrom: "", moveSource: "unknown",
 };
 
 /** All three steps done: the threshold shows instead of the steps. */
@@ -86,14 +88,15 @@ export const movedToLine = (fileUrl: string) => `"mom": { "movedTo": ${JSON.stri
  * Editing the old file stays the space's: home never writes where the map reads it from.
  */
 function renderMove(ui: ReturnType<typeof publishWords>, state: PublishState): string {
+  const checking = state.moveSource === "unknown";
   const line = movedToLine(state.fileUrl);
   return `
     <p class="wb-aside" id="publish-status" role="status" tabindex="-1">${esc(state.message)}</p>
     <button type="button" class="copyable" id="copy-moved" data-copy="${esc(line)}" aria-label="${esc(ui("uiMapMoveCopy"))}: ${esc(line)}">${esc(line)}${COPY_ICON}</button>
-    <p class="wb-aside">${esc(ui("uiMapMoveDownload"))}</p>
+    ${checking ? "" : `<p class="wb-aside">${esc(ui("uiMapMoveDownload"))}</p>`}
     <p class="wb-aside" id="move-status" role="status"></p>
     <div class="wb-form-actions">
-      <button type="button" class="btn btn-ghost" id="move-download">${esc(ui("uiMapMoveDownloadGo"))}</button>
+      ${checking ? "" : `<button type="button" class="btn btn-ghost" id="move-download">${esc(ui("uiMapMoveDownloadGo"))}</button>`}
       <button type="button" class="btn btn-primary wb-cta" id="move-check">${esc(ui("uiMapMoveCheck"))}</button>
     </div>`;
 }
@@ -126,7 +129,8 @@ export function renderPublishPanel(tile: Tile, state: PublishState): string {
   const status = failed ? state.message : state.dropped;
   // name_taken is not an error to fix here: said quietly, with no button (#74, #82).
   const taken = nameTaken(state);
-  if (taken && state.moveFrom) return `${steps}${renderMove(ui, state)}`;
+  // Only a file the map can read as JSON can carry the line; for any other, the message says what to do instead.
+  if (taken && state.moveFrom && (state.moveSource === "unknown" || state.moveSource === "movable")) return `${steps}${renderMove(ui, state)}`;
   return `${steps}
     <p class="${failed && !taken ? "hint is-error" : "wb-aside"}" id="publish-status" role="status" tabindex="-1">${esc(status)}</p>
     ${taken ? "" : `<div class="wb-form-actions"><button type="button" class="btn btn-primary wb-cta" id="publish-go"${

@@ -211,6 +211,10 @@
   onb:uiMapMoveDownloadGo "Download it with the line"@en ;
   onb:uiMapMoveNoDownload "That file can't be read from here. Add the line by hand."@en ;
   onb:uiMapMoveCheck "It's added: check again"@en ;
+  onb:uiMapMoveUnreadable "A space with this name is already on the map, from {address}, and the map can no longer read that file. If it is yours, make it public again, then publish again. If not, give your space another name and publish again."@en ;
+  onb:uiMapMoveUnreadableForNetwork "A network with this name is already on the map, from {address}, and the map can no longer read that file. If it is yours, make it public again, then publish again. If not, give your network another name and publish again."@en ;
+  onb:uiMapMoveNotJson "A space with this name is already on the map, from {address}. That file can't say it moved (only a JSON file can), so give your space another name, or ask us to remove the old one from the map."@en ;
+  onb:uiMapMoveNotJsonForNetwork "A network with this name is already on the map, from {address}. That file can't say it moved (only a JSON file can), so give your network another name, or ask us to remove the old one from the map."@en ;
   onb:uiMapMoveNotYet "The map doesn't see the line in {address} yet. A file can take a few minutes to change online: check again in a moment."@en ;
   onb:uiMapDown "The map isn't answering right now. Your file is in your pod and public: press again in a moment."@en ;
   onb:uiOnMapLive "On the map, live"@en ;

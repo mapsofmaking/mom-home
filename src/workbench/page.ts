@@ -34,9 +34,9 @@ import { readOffers, type Offers } from "../lib/provider";
 import { AccountError, createAccount, pendingEmail, type NewAccount, type SignUp } from "../lib/register";
 import { markPodMade, type PodMade } from "../lib/handoff";
 import type { MapReread, OnMap, Pin } from "../lib/onmap";
-import { fileNameOf, withMovedTo } from "../lib/onmap";
+import { fileNameOf, probeMoveSource, withMovedTo } from "../lib/onmap";
 import { PublishError, type FileResult, type PublicResult } from "../lib/publish";
-import { IDLE, publishLead, publishWords, renderPublishPanel, type PublishState } from "./publish";
+import { IDLE, nameTaken, publishLead, publishWords, renderPublishPanel, type PublishState } from "./publish";
 import { hoursIdle, hoursWords, renderHoursPanel, renderMapSteps, type HoursState } from "./hours";
 import type { HoursResult } from "../lib/hours";
 import type { LogoResult } from "../lib/logo";
@@ -434,6 +434,8 @@ export function renderPage(root: HTMLElement, base: Tree, opts: PageOptions): Pa
     pod.made = made !== null;
     clearTimeout(podTimer);
     // Published in this tab: tile C's card is the one the map gave back then.
+    // A name refused by the map is tried again once the space is changed: the button comes back, no reload (#82).
+    if (publish.map === "failed" && nameTaken(publish) && fileSaw !== draftKey(opts.draft)) publish = { ...IDLE };
     if (!hours.onMap && publish.onMap) hours = { ...hours, onMap: publish.onMap };
     step.innerHTML = renderStep(tile, { tiles: tree.tiles, states, draft: opts.draft, editing, carded, words, offers, door, selfDone, selfFailed, pod, podReady: podReady?.pod ?? null, prior: opts.priorPod ?? null, makeAnother, publish: opts.publishSpace ? publish : null, hours: opts.saveHours ? hours : null, tool: toolOpen, logo: opts.uploadLogo && opts.draft.hours?.trim() ? logo : null, move: opts.moveSpace && opts.draft.hours?.trim() && opts.draft.kind !== "network" ? move : null, welcome: !!opts.welcome, importUrl: workbench ? null : importUrl });
     step.scrollTop = 0;
@@ -1118,7 +1120,16 @@ export function renderPage(root: HTMLElement, base: Tree, opts: PageOptions): Pa
         arrived = true;
       } catch (err) {
         const e = asError(err);
-        publish = { ...publish, map: "failed", message: say(e, "map"), failedCode: e.code, moveFrom: e.moveFrom ?? "" };
+        publish = { ...publish, map: "failed", message: say(e, "map"), failedCode: e.code, moveFrom: e.moveFrom ?? "", moveSource: "unknown" };
+        // The old file must be readable JSON for the move to work: look once, then offer it or say what else to do.
+        if (e.code === "map-name-taken" && e.moveFrom) {
+          paint();
+          const from = e.moveFrom;
+          const source = await probeMoveSource(from);
+          if (source !== "movable") {
+            publish = { ...publish, moveSource: source, message: ui(source === "not-json" ? "uiMapMoveNotJson" : "uiMapMoveUnreadable", { address: from }) };
+          } else publish = { ...publish, moveSource: source };
+        }
       }
     } finally {
       publishing = false;
