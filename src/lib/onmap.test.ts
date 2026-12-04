@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fileNameOf, idFromSpaceUri, lookupOnMap, mapLink, putOnMap, readPin, readPublished, registerOnMap, rereadOnMap, withMovedTo } from "./onmap";
+import { probeMoveSource, fileNameOf, idFromSpaceUri, lookupOnMap, mapLink, putOnMap, readPin, readPublished, registerOnMap, rereadOnMap, withMovedTo } from "./onmap";
 
 const FILE = "https://weld-done.pod.example/space.ttl";
 type Call = { url: string; init?: RequestInit };
@@ -167,5 +167,27 @@ describe("the map reads a changed file now (14.6 S2, #37)", () => {
     expect(refused.code).toBe("map-refused");
     const down = await rereadOnMap(FILE, "x", fakeMap({ register: () => new Response("", { status: 502 }) }).fetchImpl, quick).catch((e) => e);
     expect(down.code).toBe("map-down");
+  });
+});
+
+describe("probeMoveSource (the old file, looked at once)", () => {
+  const OLD = "https://mom-team.pod.example/space.ttl";
+  const answer = (res: () => Response) => async () => res();
+  it("a JSON object is movable", async () => {
+    expect(await probeMoveSource(OLD, answer(() => new Response('{"a":1}', { status: 200 })))).toBe("movable");
+  });
+  it("an HTTP error or a network failure is unreadable", async () => {
+    for (const s of [401, 403, 404, 410]) expect(await probeMoveSource(OLD, answer(() => new Response("", { status: s })))).toBe("unreadable");
+    expect(await probeMoveSource(OLD, async () => { throw new TypeError("cors"); })).toBe("unreadable");
+  });
+  it("Turtle, or JSON that is not an object, is not-json", async () => {
+    expect(await probeMoveSource(OLD, answer(() => new Response("@prefix a: <x> .", { status: 200 })))).toBe("not-json");
+    expect(await probeMoveSource(OLD, answer(() => new Response("[1]", { status: 200 })))).toBe("not-json");
+  });
+  it("asks anonymously, without a cache, for JSON", async () => {
+    let init: RequestInit | undefined;
+    await probeMoveSource(OLD, async (_u, i) => { init = i; return new Response("{}"); });
+    expect(init?.cache).toBe("no-store");
+    expect(init?.headers).toEqual({ Accept: "application/json" });
   });
 });
