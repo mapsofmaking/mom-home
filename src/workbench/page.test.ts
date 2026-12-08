@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createIdentities, defineSolidAccount, type SolidAccount, type SwitchChoice } from "solid-kit-core";
 import { parseTree } from "../tree/parse";
 import { renderPage, type PageOptions } from "./page";
 import type { Draft } from "./previews";
@@ -340,5 +341,60 @@ describe("tile A's import never replaces typed work unseen (review of #73)", () 
     root.querySelector<HTMLButtonElement>("#from-file-drop")!.click();
     expect(draft).toEqual({ name: "Ingegno" });
     expect(root.querySelector("#from-file")).toBeNull();
+  });
+});
+
+describe("the header's account menu (solid-kit-core's <solid-account>)", () => {
+  const webId = "https://atelier.pod.mapsofmaking.org/profile/card#me";
+  const accountIn = (root: HTMLElement) => root.querySelector<SolidAccount>(".wb-who solid-account")!;
+
+  it("signed in, carries the WebID, the name shown and the remembered identities", () => {
+    const root = document.createElement("div");
+    const identities = createIdentities("mom-home-test:identities");
+    renderPage(root, tree, { ...options("workbench"), webId, identities });
+    const account = accountIn(root);
+    expect(account.webId).toBe(webId);
+    expect(account.name).toBe("Atelier");
+    expect(account.identities).toBe(identities);
+  });
+
+  it("signed out, is drawn signed out with the page's words, whatever WebID was passed", () => {
+    const root = document.createElement("div");
+    renderPage(root, tree, { ...options("onboarding"), webId });
+    const account = accountIn(root);
+    expect(account.webId).toBeNull();
+    expect(account.prompt).toBe("On the map already?");
+    expect(account.signInLabel).toBe("Sign in");
+  });
+
+  it("hands each choice to the shell, and nothing after the page is destroyed", () => {
+    const root = document.createElement("div");
+    const onSignIn = vi.fn();
+    const onSignOut = vi.fn();
+    const onSwitch = vi.fn();
+    const page = renderPage(root, tree, { ...options("workbench"), webId, onSignIn, onSignOut, onSwitch });
+    const account = accountIn(root);
+    const choice: SwitchChoice = { kind: "another" };
+    account.dispatchEvent(new CustomEvent("solid-account-signin", { bubbles: true, composed: true }));
+    account.dispatchEvent(new CustomEvent("solid-account-signout", { bubbles: true, composed: true }));
+    account.dispatchEvent(new CustomEvent("solid-account-switch", { detail: choice, bubbles: true, composed: true }));
+    expect(onSignIn).toHaveBeenCalledTimes(1);
+    expect(onSignOut).toHaveBeenCalledTimes(1);
+    expect(onSwitch).toHaveBeenCalledWith(choice);
+    page.destroy();
+    account.dispatchEvent(new CustomEvent("solid-account-signout", { bubbles: true, composed: true }));
+    expect(onSignOut).toHaveBeenCalledTimes(1);
+  });
+
+  // Last in the file: once defined, the element stays defined for every later test here.
+  it("defined, signed out, its Sign in button opens the sign-in", () => {
+    defineSolidAccount();
+    const root = document.createElement("div");
+    document.body.append(root);
+    const onSignIn = vi.fn();
+    renderPage(root, tree, { ...options("onboarding"), onSignIn });
+    root.querySelector<HTMLButtonElement>(".wb-who .account-signin")!.click();
+    expect(onSignIn).toHaveBeenCalledTimes(1);
+    root.remove();
   });
 });

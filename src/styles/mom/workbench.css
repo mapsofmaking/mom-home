@@ -11,7 +11,44 @@
 .wb-mark .logo { font-family: var(--font-hand); font-size: 26px; font-weight: 700; line-height: 1; }
 .wb-mark .app { font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
 .wb-who { display: flex; gap: var(--space-12); align-items: center; font-size: 13px; color: var(--ink-soft); }
-.wb-who b { color: var(--ink); }
+/* The account menu: solid-kit-core's <solid-account>, which ships no styles; its class names are the
+   backoffice's, drawn here in the riso look of the drawer and chip-btn (ink rule, hard shadow, square
+   corners). Scoped to .wb-account so the kit's button and .meta rules, loaded later, don't leak in. */
+.wb-account { display: contents; }
+.wb-account .account { display: flex; align-items: center; gap: var(--space-8); min-width: 0; }
+.wb-account .account-prompt { color: var(--ink-soft); }
+.wb-account .account-signin { font: inherit; color: var(--accent-2); background: none; border: 0; border-radius: 0; padding: 0;
+  text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; cursor: pointer; }
+.wb-account .account-signin:hover { text-decoration-thickness: 2px; }
+.wb-account .account-menu { position: relative; }
+.wb-account .account-menu > summary { display: flex; align-items: center; gap: var(--space-8); min-height: 32px; padding: var(--space-4) var(--space-8);
+  border: var(--stroke-rule) solid transparent; cursor: pointer; list-style: none; color: var(--ink); }
+.wb-account .account-menu > summary::-webkit-details-marker { display: none; }
+.wb-account .account-menu > summary:hover, .wb-account .account-menu[open] > summary { background: var(--drawer-bg); border-color: var(--rule); }
+.wb-account .account-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 16rem; font-weight: 600; }
+.wb-account .caret { color: var(--muted); font-size: 10px; }
+.wb-account .avatar { position: relative; flex: none; width: 26px; height: 26px; border-radius: var(--radius-dot); display: inline-flex; align-items: center; justify-content: center;
+  background: var(--surface-white); border: var(--stroke-rule) solid var(--rule); color: var(--ink); font: 600 11px/1 var(--font-mono); text-transform: uppercase; }
+.wb-account .avatar-dot { position: absolute; top: -3px; right: -3px; width: 9px; height: 9px; border-radius: var(--radius-dot); background: var(--accent); border: 1.5px solid var(--paper); }
+/* Absolute under the summary, so it never adds page scroll (one screen at 1600×900); long lists scroll inside. */
+.wb-account .account-pop { position: absolute; top: calc(100% + var(--space-6)); right: 0; z-index: 30; width: 20rem; max-width: calc(100vw - 2 * var(--space-16));
+  max-height: calc(100dvh - 5rem); overflow: auto; display: flex; flex-direction: column; background: var(--drawer-bg); color: var(--ink);
+  border: var(--stroke-rule) solid var(--rule); box-shadow: var(--shadow); overflow-wrap: anywhere; font-size: 13px; }
+.wb-account .account-sec { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-12) var(--space-14); border-bottom: 1px dashed var(--rule); }
+.wb-account .account-sec:last-child { border-bottom: 0; }
+.wb-account .account-sec:has(.menu-link) { padding: var(--space-4) 0; }
+.wb-account .meta { font-family: var(--font-mono); font-size: 10.5px; color: var(--muted); }
+.wb-account .menu-link { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); min-height: 40px; padding: 0 var(--space-14);
+  border: 0; border-radius: 0; background: transparent; color: var(--ink); font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+.wb-account .menu-link:hover { background: var(--paper-2); }
+.wb-account .menu-link .meta { display: block; }
+.wb-account .switch-list { list-style: none; margin: 0; padding: 0; }
+.wb-account .switch-row { display: flex; align-items: center; }
+.wb-account .switch-row .switch-pick { flex: 1; min-width: 0; flex-direction: column; align-items: flex-start; justify-content: center; padding-block: var(--space-4); }
+.wb-account .switch-forget { min-width: 40px; min-height: 40px; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--muted); font: inherit; cursor: pointer; }
+.wb-account .switch-forget:hover { background: var(--paper-2); color: var(--ink); }
+/* A phone: the avatar alone opens the menu, so the header keeps one row. */
+@media (max-width: 560px) { .wb-account .account-name { display: none; } }
 .wb-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: var(--space-24); min-height: 0; }
 @media (max-width: 900px) { .wb-page { padding: var(--space-14) var(--space-16); } .wb-grid { grid-template-columns: minmax(0, 1fr); } }
 .wb-panel { background: var(--drawer-bg); border: var(--stroke-rule) solid var(--rule); box-shadow: var(--shadow); display: flex; flex-direction: column; min-width: 0; min-height: 0; }
