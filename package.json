@@ -29,6 +29,7 @@
     "dompurify": "^3.4.16",
     "maplibre-gl": "5.9.0",
     "marked": "^18.1.0",
-    "n3": "1.26.0"
+    "n3": "1.26.0",
+    "solid-kit-core": "https://github.com/nicolasdb/solid-kit-core/releases/download/v0.1.0/solid-kit-core-0.1.0.tgz"
   }
 }
