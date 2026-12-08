@@ -9,7 +9,7 @@
  * main.ts takes off the address at load; putting an old address back after a
  * reload would show them again.
  */
-import { createAuth } from "solid-kit-core";
+import { createAuth, createIdentities } from "solid-kit-core";
 import { APP_NAME, SESSION_ID } from "../config";
 
 export {
@@ -17,9 +17,17 @@ export {
   discoverOidcIssuer,
   redirectUrlFrom,
   resolveOidcIssuer,
+  type Identities,
+  type Identity,
   type LoginState,
 } from "solid-kit-core";
 
 const auth = createAuth({ sessionId: SESSION_ID, clientName: APP_NAME, restoreAddress: false });
 
-export const { completeLogin, loginWithIdentifier, logout, getSession, authFetch } = auth;
+export const { completeLogin, loginWithIdentifier, logout, switchTo, getSession, authFetch } = auth;
+
+/**
+ * The WebIDs signed in on this browser, for the account menu's "switch". Keyed by the session id: apps on
+ * one origin share localStorage, and a list shared with another app would offer its accounts here.
+ */
+export const identities = createIdentities(`${SESSION_ID}:identities`);

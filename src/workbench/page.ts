@@ -42,6 +42,8 @@ import type { HoursResult } from "../lib/hours";
 import type { LogoResult } from "../lib/logo";
 import { logoIdle, logoWords, renderLogoPanel, type LogoState } from "./logo";
 import { DEFAULT_IDENTIFIER } from "../config";
+// Types only: the page never loads the auth library or the element's module; the shell defines the element.
+import type { Identities, SolidAccount, SwitchChoice } from "solid-kit-core";
 import type { Tree } from "../tree/parse";
 import { forKind } from "../tree/kind";
 import {
@@ -63,7 +65,6 @@ import {
 } from "./describe";
 import { locate, meterInto, pickArea, pickAreaAsTyped, pinByHand, pinned, unpin } from "./where";
 import { readSpaceFile, type ReadOutcome } from "../lib/spaceapi-read";
-import { esc } from "./html";
 import { renderHexRow } from "./hexrow";
 import { renderHexView } from "./hexview";
 import type { Draft } from "./previews";
@@ -109,8 +110,12 @@ export interface PageOptions {
   importFrom?: string | null;
   /** Reads a file through the map (#73); the app uses lib/spaceapi-read.ts, tests pass their own. */
   readFile?: (url: string) => Promise<ReadOutcome>;
-  /** Signed in: the name to show, "Signed in as <name>". */
+  /** Signed in: the name the account menu shows (who.ts). */
   who?: string;
+  /** Signed in: the WebID, for the account menu. Without it the menu is drawn signed out. */
+  webId?: string | null;
+  /** The WebIDs remembered on this browser, offered in the account menu; the current one is left out there. */
+  identities?: Identities | null;
   /** Mutable: tiles done. Signed out, in this tab only (AC4); signed in, read from the pod (S6). */
   done: Set<string>;
   draft: Draft;
@@ -122,6 +127,8 @@ export interface PageOptions {
   onFold?: (folded: boolean) => void;
   onSignIn: () => void;
   onSignOut: () => void;
+  /** The account menu's choice of another WebID or provider; the shell leaves this one, then signs in there. */
+  onSwitch?: (choice: SwitchChoice) => void;
   /** What the pod server offers (tile B, 14.3 AC4); the app reads its descriptor, tests pass their own. */
   readOffers?: () => Promise<Offers>;
   /** Creates the account and pod (tile B, 14.3 AC3); the app uses lib/register.ts, tests pass their own. */
@@ -321,11 +328,6 @@ export function renderPage(root: HTMLElement, base: Tree, opts: PageOptions): Pa
   /** Tile A's words, from the tree (14.2 AC8): one reader for the page, so a missing line warns once. */
   let words = describeWords(tree.tiles.find((t) => t.act === "describe"));
 
-  const who = workbench
-    ? `<span>Signed in as <b>${esc(opts.who ?? "")}</b></span>
-       <button type="button" class="inline-link" id="sign-out">Sign out</button>`
-    : `<span>On the map already? <button type="button" class="inline-link" id="sign-in">Sign in</button></span>`;
-
   root.innerHTML = `
     <div class="wb-page">
       <h1 class="visually-hidden" data-view-title tabindex="-1">Maps of Making home</h1>
@@ -334,7 +336,7 @@ export function renderPage(root: HTMLElement, base: Tree, opts: PageOptions): Pa
           <a class="logo app-mark" href="https://mapsofmaking.org/">maps of making</a>
           <span class="app">home</span>
         </div>
-        <div class="wb-who">${who}</div>
+        <div class="wb-who"><solid-account class="wb-account"></solid-account></div>
       </header>
       <main class="wb-grid">
         <section class="wb-panel wb-row-panel" id="row" hidden></section>
@@ -1524,8 +1526,17 @@ export function renderPage(root: HTMLElement, base: Tree, opts: PageOptions): Pa
     { signal: life.signal }
   );
 
-  root.querySelector("#sign-in")?.addEventListener("click", opts.onSignIn);
-  root.querySelector("#sign-out")?.addEventListener("click", opts.onSignOut);
+  // The account menu (solid-kit-core's <solid-account>) only says what was chosen; the shell does it, since it has
+  // this tab's state to clear first. Each property set redraws it, all before the page is first painted.
+  const account = root.querySelector<SolidAccount>("solid-account")!;
+  account.webId = workbench ? (opts.webId ?? null) : null;
+  account.name = workbench ? (opts.who ?? null) : null;
+  account.identities = opts.identities ?? null;
+  account.prompt = "On the map already?";
+  account.signInLabel = "Sign in";
+  account.addEventListener("solid-account-signin", () => opts.onSignIn(), { signal: life.signal });
+  account.addEventListener("solid-account-signout", () => opts.onSignOut(), { signal: life.signal });
+  account.addEventListener("solid-account-switch", (event: Event) => opts.onSwitch?.((event as CustomEvent<SwitchChoice>).detail), { signal: life.signal });
 
   return {
     destroy() {

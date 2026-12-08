@@ -9,7 +9,7 @@ The home app (`home.mapsofmaking.org`) is where a coordinator puts their space o
 - Under 900px the panels stack and the hex view folds into a `HexRow`: the form drives on a phone.
 - Signed in, a tile's first open (its tutorial) keeps the full hex view, for continuity; from the next visit the tool opens with the hexes folded into the one-line `HexRow` toolbar (52px, pictos, tile name on hover) and the panel spans the page. A tool lays out as fields on the left (scrolling, under a `Finder`) and a preview held still on the right, with Save under the preview.
 - Words you've met (`WordChip`) live under the full hex view and are hidden when it folds.
-- Header: wordmark in `hand` at 26px, the app name `home` in mono beside it. Signed out, a quiet "On the map already? Sign in" `.inline-link` sits before Undo / Start over; signed in, "Signed in as <space>" and Sign out.
+- Header: wordmark in `hand` at 26px, the app name `home` in mono beside it. On the right, the account menu (solid-kit-core's `<solid-account>`, styled here as `.wb-account`). Signed out, a quiet "On the map already? Sign in", the button drawn as an `.inline-link`. Signed in, a round mono initial and the space's name with a caret; it opens a popover in the drawer's look (ink rule, hard shadow, square corners), anchored right under it and scrolling inside, never the page: the other WebIDs remembered on this browser (each with ×, Forget), "Another WebID…", "Another provider…", then Sign out. On a phone the name hides and the initial alone opens it.
 
 ## Type
 

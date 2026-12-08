@@ -18,7 +18,8 @@ import "./styles/theme.css";
 import "./styles/patterns.css";
 import "./styles/editorial.css";
 import "./styles/home.css";
-import { completeLogin, loginWithIdentifier, logout } from "./lib/auth";
+import { completeLogin, discoverOidcIssuer, identities, loginWithIdentifier, logout, switchTo } from "./lib/auth";
+import { defineSolidAccount, type SwitchChoice } from "solid-kit-core";
 import { describePodError, getPrimaryPodUrl, isAuthError } from "./lib/pod";
 import { APP_NAME, DEFAULT_IDENTIFIER } from "./config";
 import { announce, focusView, trackInputModality } from "./ui/a11y";
@@ -130,6 +131,8 @@ const fold: FoldState = { folded: null };
 
 /** Signed in: the pod's root, for the done checks (S6). */
 let podRoot: string | null = null;
+/** Signed in: the WebID, for the account menu and for "Another WebID…", which signs in again at its provider. */
+let currentWebId: string | null = null;
 export const currentPod = (): string | null => podRoot;
 
 /** The page now drawn: undone before another is drawn into #app, so listeners and observers never stack. */
@@ -152,7 +155,9 @@ function renderOnboardingView(): void {
     onDraft: keepDraft,
     fold,
     onSignIn: () => renderLoginView(),
-    onSignOut: signOut,
+    onSignOut: () => signOut(),
+    onSwitch: switchAccount,
+    identities,
     // Tile B, after creating the pod (14.3 AC6): straight to the pod server's own page.
     signIn: () => loginWithIdentifier(DEFAULT_IDENTIFIER),
     // A pod this tab made and did not sign in to (the provider's page was abandoned): sign in to it, don't make a second.
@@ -194,6 +199,9 @@ function renderWorkbenchView(
   show({
     mode: "workbench",
     who: name,
+    // The dev preview has no session: a made-up WebID, so the account menu is drawn signed in for review.
+    webId: pod?.webId ?? (import.meta.env.DEV ? `https://pod.example/${encodeURIComponent(name)}/profile/card#me` : null),
+    identities,
     // Dev: `?done=` applies here too, to review the toolbar further along.
     done: pod ? pod.done : import.meta.env.DEV ? new Set(done) : new Set(),
     // The description typed signed out stays in this browser until 14.4 writes it to the pod: it is not lost at sign-in.
@@ -261,31 +269,82 @@ function renderWorkbenchView(
         }
       : undefined,
     onSignIn: () => renderLoginView(),
-    onSignOut: signOut,
+    onSignOut: () => signOut(),
+    onSwitch: switchAccount,
   });
   focusView(app);
 }
 
-async function signOut(): Promise<void> {
+/**
+ * This tab forgets the person, before the session ends either way (sign-out or a switch): pod data must not
+ * outlive the session. A settings write still in flight needs the session, so it lands (or fails) first.
+ */
+async function leave(): Promise<void> {
+  await writes.catch(() => {});
+  podRoot = null;
+  currentWebId = null;
+  clearPodMade();
+  forgetReads();
+  done.clear();
+  for (const k of Object.keys(draft)) delete (draft as Record<string, unknown>)[k];
+  drafts.clear(DRAFT_ID);
+  fold.folded = null;
+  writes = Promise.resolve();
+}
+
+/** Signs out, at the provider too; `next` draws what follows (the onboarding page, or the sign-in form). */
+async function signOut(next: () => void = renderOnboardingView): Promise<void> {
   try {
+    await leave();
     await logout();
   } catch (err) {
     console.warn("Sign-out did not complete at the provider:", err);
   } finally {
-    // Whatever the provider said, this tab forgets the person: pod data must not outlive the session.
-    podRoot = null;
-    clearPodMade();
-    forgetReads();
-    done.clear();
-    for (const k of Object.keys(draft)) delete (draft as Record<string, unknown>)[k];
-    drafts.clear(DRAFT_ID);
-    fold.folded = null;
-    writes = Promise.resolve();
-    renderOnboardingView();
+    next();
   }
 }
 
+/**
+ * The account menu's other WebIDs. A remembered one, or "Another WebID…" at the current provider, keeps the
+ * provider's own session (switchTo ends this app's only), so the provider can offer its accounts; "Another
+ * provider…" signs out and asks where. A switch that does not start leaves the person signed out here.
+ */
+async function switchAccount(choice: SwitchChoice): Promise<void> {
+  // Read before leave(), which forgets the current WebID.
+  const target =
+    choice.kind === "identity"
+      ? choice.identity.issuer || choice.identity.webId
+      : choice.kind === "another"
+        ? identities.list().find((i) => i.webId === currentWebId)?.issuer || null
+        : null;
+  if (!target) {
+    // "Another provider…", or the current provider is not known yet: the sign-in form asks.
+    await signOut(() => renderLoginView());
+    return;
+  }
+  await leave();
+  try {
+    await switchTo(target);
+  } catch (err) {
+    console.warn("Switching WebID did not start:", err);
+    renderOnboardingView();
+    announce("The switch did not start, so you are signed out here. Sign in again from the top of the page.");
+  }
+}
+
+/** Remembered on this browser for the account menu: the WebID now, its provider once its profile names it. */
+function rememberIdentity(webId: string): void {
+  identities.remember({ webId });
+  discoverOidcIssuer(webId).then(
+    (issuer) => identities.remember({ webId, issuer }),
+    // No provider found: the WebID itself still signs in (switchTo takes either).
+    () => {}
+  );
+}
+
 async function main(): Promise<void> {
+  // Before any page is drawn: properties set on a <solid-account> not yet upgraded would hide the element's own.
+  defineSolidAccount();
   // The return from the provider first: its ?code=&state= are spent on the
   // first look, so a tree that fails to load must not lose them. A retry
   // then finds the session already restored.
@@ -327,6 +386,9 @@ async function main(): Promise<void> {
   }
 
   const webId = state.webId!;
+  currentWebId = webId;
+  // Before the pod is looked for: a pod that can't be reached still leaves the WebID offered in the menu.
+  rememberIdentity(webId);
   renderLoadingView(webId);
 
   try {
@@ -384,6 +446,8 @@ async function main(): Promise<void> {
         return { folded: null, seen: [] };
       }),
     ]);
+    // The name the header shows, so the menu lists this WebID by it once another is signed in.
+    identities.remember({ webId, name });
     // Just made in this tab (14.3 AC6): tile B says the pod is ready, once.
     // The one-shot "pod ready" panel is for an empty pod: once the space file is there, the pod speaks for itself.
     const made = takePodMade(webId);
