@@ -100,12 +100,13 @@ screen that uses them means the same visual thing by them.
   per app**: two apps on one origin sharing an id clobber each other's tokens,
   which is the bug that forced valisette and the backoffice onto separate
   subdomains.
-- `src/lib/auth.ts` — login with no hardcoded provider; accepts an issuer URL
-  or a WebID (`#` means WebID, no probe). Owns the `Session`, and exports
-  `authFetch` as a *delegating* wrapper — capturing `session.fetch` at module
-  load would keep sending unauthenticated requests after login.
-  `completeLogin` never throws; it reports `offline` when session state is
-  unknown.
+- `src/lib/auth.ts` — no longer a kit copy: it makes the app's one session
+  with [solid-kit-core](https://github.com/nicolasdb/solid-kit-core)
+  (`createAuth`, kit ADR 015), pinned by its release URL in `package.json`.
+  Sign-in fixes land there, with their tests; an update is a version bump
+  here. Login takes an issuer URL or a WebID (`#` means WebID, no probe);
+  `authFetch` delegates at call time; `completeLogin` never throws and
+  reports `offline` when session state is unknown.
 - `src/lib/pod.ts` — pod-root discovery and error classification. Deliberately
   domain-free; apps use `@inrupt/solid-client` directly with `authFetch`. There
   is no generic read/write wrapper because no two apps wanted the same one.
