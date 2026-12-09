@@ -18,7 +18,8 @@ import "./styles/theme.css";
 import "./styles/patterns.css";
 import "./styles/editorial.css";
 import "./styles/home.css";
-import { completeLogin, discoverOidcIssuer, identities, loginWithIdentifier, logout, switchTo } from "./lib/auth";
+import { completeLogin, discoverOidcIssuer, endAppSession, identities, loginWithIdentifier, logout, switchTo } from "./lib/auth";
+import { leavingForProvider, switchTarget } from "./lib/switch";
 import { defineSolidAccount, type SwitchChoice } from "solid-kit-core";
 import { describePodError, getPrimaryPodUrl, isAuthError } from "./lib/pod";
 import { APP_NAME, DEFAULT_IDENTIFIER } from "./config";
@@ -305,30 +306,36 @@ async function signOut(next: () => void = renderOnboardingView): Promise<void> {
 }
 
 /**
- * The account menu's other WebIDs. A remembered one, or "Another WebID…" at the current provider, keeps the
- * provider's own session (switchTo ends this app's only), so the provider can offer its accounts; "Another
- * provider…" signs out and asks where. A switch that does not start leaves the person signed out here.
+ * The account menu's other WebIDs, signed in or (in the header, signed out) remembered on this browser. A
+ * remembered one goes as itself (lib/switch.ts): silent when its provider is another one that still knows the
+ * person, a normal sign-in otherwise. "Another WebID…" at the current provider keeps the provider's own session
+ * (switchTo ends this app's only), so the provider can offer its accounts; "Another provider…" signs out and
+ * asks where. A switch that does not start leaves the person signed out here.
  */
 async function switchAccount(choice: SwitchChoice): Promise<void> {
   // Read before leave(), which forgets the current WebID.
-  const target =
-    choice.kind === "identity"
-      ? choice.identity.issuer || choice.identity.webId
-      : choice.kind === "another"
-        ? identities.list().find((i) => i.webId === currentWebId)?.issuer || null
-        : null;
+  const target = switchTarget(choice, identities.list(), currentWebId);
+  const signedIn = currentWebId !== null;
   if (!target) {
     // "Another provider…", or the current provider is not known yet: the sign-in form asks.
     await signOut(() => renderLoginView());
     return;
   }
-  await leave();
+  // Signed out, a WebID picked in the header: no one to forget here, and what was typed signed out goes along to
+  // the sign-in, as with the Sign in button (leave() would throw the draft away).
+  if (signedIn) await leave();
   try {
     await switchTo(target);
   } catch (err) {
     console.warn("Switching WebID did not start:", err);
+    // A silent switch keeps the session until the provider answers: end it, so "signed out here" is true.
+    if (signedIn) await endAppSession().catch(() => {});
     renderOnboardingView();
-    announce("The switch did not start, so you are signed out here. Sign in again from the top of the page.");
+    announce(
+      signedIn
+        ? "The switch did not start, so you are signed out here. Sign in again from the top of the page."
+        : "That sign-in did not start. Try again from the top of the page."
+    );
   }
 }
 
@@ -352,6 +359,10 @@ async function main(): Promise<void> {
     console.warn("Sign-in could not be completed:", err);
     return null;
   });
+  // A silent switch the provider refused (or that came back as another WebID): core has started a normal
+  // sign-in there, once. The page is leaving: nothing is drawn and nothing announced, #app stays as it is.
+  // Inrupt still emits EVENTS.ERROR for the refusal; this shell listens to no session event, so it shows nothing.
+  if (leavingForProvider(state)) return;
 
   try {
     tree = await loadTree();

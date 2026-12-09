@@ -20,11 +20,12 @@ export {
   type Identities,
   type Identity,
   type LoginState,
+  type SwitchTarget,
 } from "solid-kit-core";
 
 const auth = createAuth({ sessionId: SESSION_ID, clientName: APP_NAME, restoreAddress: false });
 
-export const { completeLogin, loginWithIdentifier, logout, switchTo, getSession, authFetch } = auth;
+export const { completeLogin, loginWithIdentifier, logout, switchTo, endAppSession, getSession, authFetch } = auth;
 
 /**
  * The WebIDs signed in on this browser, for the account menu's "switch". Keyed by the session id: apps on

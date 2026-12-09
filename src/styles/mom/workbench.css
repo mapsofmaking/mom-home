@@ -47,6 +47,18 @@
 .wb-account .switch-row .switch-pick { flex: 1; min-width: 0; flex-direction: column; align-items: flex-start; justify-content: center; padding-block: var(--space-4); }
 .wb-account .switch-forget { min-width: 40px; min-height: 40px; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--muted); font: inherit; cursor: pointer; }
 .wb-account .switch-forget:hover { background: var(--paper-2); color: var(--ink); }
+/* Signed out with WebIDs remembered on this browser (solid-kit-core 0.3): the element puts the same rows straight
+   in .account, between the prompt and Sign in, not in the pop-up. Here they are chips on the header's line: the
+   name and its ×, in the menu's look (white, ink rule, square corners), the short WebID left to the menu. Inline,
+   so no pop-up and no taller header (one screen at 1541×751); they wrap only when the line is full. Nothing
+   remembered: no list, the header as before. */
+.wb-account .account:has(> .switch-list) { flex-wrap: wrap; }
+.wb-account .account > .switch-list { display: flex; flex-wrap: wrap; gap: var(--space-6); min-width: 0; }
+.wb-account .account > .switch-list .switch-row { border: var(--stroke-rule) solid var(--rule); background: var(--surface-white); }
+.wb-account .account > .switch-list .switch-row .switch-pick { flex-direction: row; align-items: center; min-height: 30px; padding: 0 var(--space-4) 0 var(--space-10); font-weight: 600; }
+.wb-account .account > .switch-list .switch-pick > span:first-child { max-width: 12rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wb-account .account > .switch-list .switch-pick .meta { display: none; }
+.wb-account .account > .switch-list .switch-forget { min-width: 28px; min-height: 30px; }
 /* A phone: the avatar alone opens the menu, so the header keeps one row. */
 @media (max-width: 560px) { .wb-account .account-name { display: none; } }
 .wb-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: var(--space-24); min-height: 0; }

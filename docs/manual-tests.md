@@ -428,6 +428,32 @@ done; the map step says "A space with this name is already on the map, from anot
 one. …", no "press again" and no "Put it on the map" button left (#82); Bernard's line above says "Your file is in your
 pod, and anyone can read it.", not "Nothing is in it yet"; no second Mother Sands pin. Then delete the zz account with the admin TUI.
 
+## 17 · Switching WebID, and remembered accounts when signed out (solid-kit-core 0.3)
+
+Production, 1541×751, network tab open. Needs two WebIDs at two providers that both still know this browser
+(signed in there once, consent given): mom-team at `pod.mapsofmaking.org` and OpenFab at its own provider; and a
+second WebID at `pod.mapsofmaking.org` for (b). A silent switch needs `/id.jsonld` (`PUBLIC_URL` set): never on
+localhost.
+
+**(a) Another provider, silent.** **Do:** signed in as mom-team, open the account menu, pick OpenFab. **Expect:**
+no consent page and no login page: a redirect with `prompt=none` and straight back, signed in as OpenFab. Then
+OpenFab → mom-team, the same.
+
+**(b) Same provider.** **Do:** signed in as mom-team, pick the other `pod.mapsofmaking.org` WebID. **Expect:** the
+provider's own page (its WebID picker), never a silent sign-in that hands back mom-team.
+
+**(c) Cancel, then a remembered account.** **Do:** signed in, "Another WebID…", then cancel (or go back) at the
+provider. **Expect:** home, signed out, and in the header "On the map already?", then mom-team and OpenFab as
+chips (name and ×), then "Sign in"; on one line, the header no taller, no scroll added. Pick one: signed in as it
+(silent when its provider allows). With nothing remembered (× on each), the header is "On the map already? Sign
+in", as before. What was typed in tile A signed out is still there after a pick.
+
+**(d) Logged out at the provider.** **Do:** sign out of OpenFab on its provider's own page, come back to home
+signed in as mom-team, pick OpenFab. **Expect:** one silent attempt that comes back refused, then the provider's
+normal login page, once: no loop, no error message on home, no flash of the onboarding page in between.
+
+**Observed:**
+
 ## UX review
 
 Not machine-checkable. Answer these per release, about whatever screens the app
