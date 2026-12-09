@@ -17,7 +17,8 @@ Copy this block into the repo (or the app's own README) when you complete a run.
 A finished run is what backs the claim that the kit works.
 
 ```
-kit version : 0.1.0
+core version: 0.3.2          (solid-kit-core, from package.json)
+app commit  : da2ab94
 provider    : https://pod.nicolasdb.eu/
 browser     : 
 date        : 
@@ -452,7 +453,20 @@ in", as before. What was typed in tile A signed out is still there after a pick.
 signed in as mom-team, pick OpenFab. **Expect:** one silent attempt that comes back refused, then the provider's
 normal login page, once: no loop, no error message on home, no flash of the onboarding page in between.
 
+**(e) Core 0.3.1: no silent try that cannot work.** **Do:** after (b), signed in as the second
+`pod.mapsofmaking.org` WebID, pick OpenFab, then mom-team. **Expect:** the provider last gave this app the second
+WebID, so the switch to mom-team goes straight to its WebID picker: in the network tab, no `prompt=none` request
+to `pod.mapsofmaking.org` before it.
+
+**(f) Core 0.3.2: the WebID asked for is preselected.** **Do:** (b) or (e). **Expect:** the authorization request
+carries `login_hint` with the WebID picked, and the consent page (solid-css-overlay 7.3.0-13, kit ADR 016) opens
+with that WebID already checked: one click to continue.
+
 **Observed:**
+
+- **9 Dec 2026, core 0.3.0** (production; app commit not recorded): (a)–(d) all passed (Nicolas).
+- (e) not yet run here; the same behaviour passed on the backoffice's dev copy against `pod.nicolasdb.eu`, 9 Dec 2026.
+- (f) not yet run here (live on core 0.3.2 since 9 Dec, `da2ab94`); passed on the backoffice's dev copy, 9 Dec 2026.
 
 ## UX review
 
