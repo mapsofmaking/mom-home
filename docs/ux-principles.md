@@ -59,8 +59,9 @@ next person deletes as an inconsistency.
   the app. Two-tier pod discovery exists so a person never has to know where
   their storage is advertised. This is the law that says where *not* to
   simplify.
-- **Postel's law — liberal in what the sign-in field accepts.** `auth.ts` takes
-  an issuer URL *or* a WebID and decides which by looking for a `#`; `slugify`
+- **Postel's law — liberal in what the sign-in field accepts.** solid-kit-core's
+  `loginWithIdentifier` takes an issuer URL *or* a WebID: a `#` means a
+  WebID, anything else is first asked whether it is an issuer; `slugify`
   folds accents rather than dropping them. A person who has one string that
   identifies them should not have to know which kind it is.
 - **Jakob's law — sign-in looks like sign-in.** Pod addresses are the unfamiliar

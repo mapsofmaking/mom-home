@@ -10,15 +10,18 @@ signed in through the space's pod, the same page is the workbench, a hex view
 of what the coordinator can do next. Planned as Epic 14 in
 [maps_of_making](https://github.com/mapsofmaking/maps_of_making) (stories in
 `_bmad-output/implementation-artifacts/14-*.md`, the hex placement rules in
-`docs/explanation/home-hex-view.md`).
+[`docs/explanation/home-hex-view.md`](https://github.com/mapsofmaking/maps_of_making/blob/mom-vps/docs/explanation/home-hex-view.md)).
 
 - **The tree is data.** `public/onboarding.ttl` holds every tile, requirement,
   cue, word and line Bernard speaks. It is the single source of the app's copy:
   another vertical forks the app by swapping that file.
 - **The pod is the map.** A tile's state is read from the space's pod, never
   stored as progress.
-- **Copied from solid-kit at `f880797`** (kit ADR 004: copied, not packaged).
-  Every divergence from the kit is a diff against that commit. The ecosystem
+- **Sign-in from solid-kit-core 0.3.2** (kit ADR 015, superseding ADR 004):
+  sign-in, switching WebID and the account menu (`<solid-account>`) are a
+  versioned package, pinned in `package.json`. **The rest is copied from
+  solid-kit at `f880797`**: only the code that is not protocol. Every
+  divergence from the kit is a diff against that commit. The ecosystem
   map is the kit's [atlas](https://github.com/nicolasdb/solid-kit/blob/f880797/docs/atlas.md); the kit's ADRs are
   cited below by number and live there.
 - **Same-site with the pod server** (`pod.mapsofmaking.org`): account features

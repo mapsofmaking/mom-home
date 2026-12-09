@@ -11,9 +11,13 @@ The Maps of Making home app, at `home.mapsofmaking.org`. One app, two modes:
 The plan is Epic 14 in
 [maps_of_making](https://github.com/mapsofmaking/maps_of_making). The stories
 are in `_bmad-output/implementation-artifacts/14-*.md`. The rules for where
-each tile sits are in `docs/explanation/home-hex-view.md`.
+each tile sits are in maps_of_making's
+[`docs/explanation/home-hex-view.md`](https://github.com/mapsofmaking/maps_of_making/blob/mom-vps/docs/explanation/home-hex-view.md).
 
-**Kit version:** copied from
+**Kit version:** sign-in, switching WebID and the account menu come from
+[`solid-kit-core`](https://github.com/nicolasdb/solid-kit-core) 0.3.2
+(kit ADR 015, superseding ADR 004), pinned by its release URL in
+`package.json`. The rest, the code that is not protocol, is copied from
 [`solid-kit`](https://github.com/nicolasdb/solid-kit) at `f880797`. Every
 divergence from the kit is a diff against that commit.
 
