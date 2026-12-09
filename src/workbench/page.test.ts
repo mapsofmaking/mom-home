@@ -397,4 +397,54 @@ describe("the header's account menu (solid-kit-core's <solid-account>)", () => {
     expect(onSignIn).toHaveBeenCalledTimes(1);
     root.remove();
   });
+
+  // solid-kit-core 0.3: signed out, the WebIDs remembered on this browser are offered in the header itself.
+  const signedOutWith = (key: string, remembered: { webId: string; issuer: string; name: string }[]) => {
+    defineSolidAccount();
+    const identities = createIdentities(key);
+    identities.forgetAll();
+    for (const i of [...remembered].reverse()) identities.remember(i);
+    const root = document.createElement("div");
+    document.body.append(root);
+    const onSwitch = vi.fn();
+    const onSignIn = vi.fn();
+    renderPage(root, tree, { ...options("onboarding"), identities, onSwitch, onSignIn });
+    return { root, identities, onSwitch, onSignIn, account: root.querySelector(".wb-who .account")! };
+  };
+  const team = { webId: "https://mom-team.pod.mapsofmaking.org/profile/card#me", issuer: "https://pod.mapsofmaking.org/", name: "mom-team" };
+  const openfab = { webId: "https://openfab.example/profile/card#me", issuer: "https://idp.openfab.example/", name: "OpenFab" };
+
+  it("signed out, nothing remembered: the prompt and Sign in, as before, and no list", () => {
+    const { root, account } = signedOutWith("mom-home-test:none", []);
+    expect(Array.from(account.children, (c) => c.className)).toEqual(["account-prompt", "account-signin"]);
+    expect(root.querySelector(".switch-list")).toBeNull();
+    root.remove();
+  });
+
+  it("signed out, the WebIDs remembered are listed inline between the prompt and Sign in", () => {
+    const { root, account } = signedOutWith("mom-home-test:two", [team, openfab]);
+    expect(Array.from(account.children, (c) => c.className)).toEqual(["account-prompt", "switch-list", "account-signin"]);
+    expect(Array.from(root.querySelectorAll<HTMLElement>(".wb-who .switch-row"), (li) => li.dataset.webid)).toEqual([team.webId, openfab.webId]);
+    expect(root.querySelector(".wb-who .account-pop")).toBeNull();
+    root.remove();
+  });
+
+  it("signed out, picking a remembered WebID hands the shell the identity to switch to; Sign in still opens the sign-in", () => {
+    const { root, onSwitch, onSignIn } = signedOutWith("mom-home-test:pick", [team, openfab]);
+    root.querySelector<HTMLButtonElement>(`.wb-who .switch-row[data-webid="${openfab.webId}"] .switch-pick`)!.click();
+    expect(onSwitch).toHaveBeenCalledWith({ kind: "identity", identity: openfab });
+    root.querySelector<HTMLButtonElement>(".wb-who .account-signin")!.click();
+    expect(onSignIn).toHaveBeenCalledTimes(1);
+    root.remove();
+  });
+
+  it("signed out, × forgets that WebID on this browser; the last one gone, the header is the plain sign-in again", () => {
+    const { root, identities, onSwitch } = signedOutWith("mom-home-test:forget", [team]);
+    root.querySelector<HTMLButtonElement>(".wb-who .switch-forget")!.click();
+    expect(identities.list()).toEqual([]);
+    expect(onSwitch).not.toHaveBeenCalled();
+    expect(root.querySelector(".wb-who .switch-list")).toBeNull();
+    expect(Array.from(root.querySelector(".wb-who .account")!.children, (c) => c.className)).toEqual(["account-prompt", "account-signin"]);
+    root.remove();
+  });
 });
