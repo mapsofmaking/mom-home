@@ -17,6 +17,10 @@ const OWNER = "https://zz-net.pod.example/profile/card#me";
 const SPACE_FILE = ROOT + "space.ttl";
 const MAAKBIB = readFileSync(join(__dirname, "fixtures/maakbib-config.ttl"), "utf8");
 
+// Maakbib's pod since its collective moved to the layout of kit ADR 006 §10 (both files as read on 2026-12-15).
+const MOVED = readFileSync(join(__dirname, "fixtures/maakbib-collective.ttl"), "utf8");
+const NOTE = readFileSync(join(__dirname, "fixtures/maakbib-moved-config.ttl"), "utf8");
+
 const SPACE = `@prefix schema: <https://schema.org/> .
 @prefix mom: <https://mapsofmaking.org/ns/mom#> .
 <#space> a mom:Network, schema:Organization ;
@@ -102,6 +106,44 @@ describe("done is read from the pod (#69)", () => {
     await setUpCollective({ ...input, name: "MaakBib" }, deps(pod));
     expect(pod.writes()).toEqual([]);
     expect(pod.calls.map((c) => c.url)).not.toContain(SPACE_FILE);
+  });
+
+  const moved = (extra: Record<string, string> = {}) => ({
+    [SPACE_FILE]: SPACE, [ROOT + "collective.ttl"]: MOVED, [ROOT + "collective.ttl.acl"]: publicAcl("collective.ttl"),
+    [ROOT + "config.ttl"]: NOTE, [ROOT + "collective/members.ttl"]: "", [ROOT + "inbox/"]: "", ...extra,
+  });
+
+  it("a collective moved to collective.ttl is done: read there, not from the note its config.ttl keeps", async () => {
+    const pod = fakePod(moved());
+    expect(await read(pod)).toMatchObject({
+      state: "done", ours: false, configUrl: ROOT + "collective.ttl",
+      collective: { name: "MaakBib", group: ROOT + "collective.ttl#maakbib", roster: ROOT + "collective/members.ttl" },
+      link: "https://backoffice.mapsofmaking.org/?collective=" + ROOT + "collective.ttl",
+    });
+    await setUpCollective({ ...input, name: "MaakBib" }, deps(pod));
+    expect(pod.writes()).toEqual([]);
+  });
+
+  it("a collective.ttl that can't be read, or lacks something, never falls back to config.ttl, and nothing is written", async () => {
+    for (const [code, said] of [[401, "expired"], [403, "no-control"], [500, "refused"]] as const) {
+      const pod = fakePod(moved({ [ROOT + "config.ttl"]: ours() }), { [ROOT + "collective.ttl"]: code });
+      await expect(read(pod)).rejects.toMatchObject({ code: said });
+      await expect(setUpCollective(input, deps(pod))).rejects.toMatchObject({ code: said });
+      expect(pod.writes()).toEqual([]);
+    }
+    const files: Record<string, string> = moved();
+    delete files[ROOT + "collective.ttl.acl"];
+    const closed = fakePod(files);
+    expect(await read(closed)).toMatchObject({ state: "foreign", missing: ["public"] });
+    await expect(setUpCollective(input, deps(closed))).rejects.toMatchObject({ code: "taken" });
+    expect(closed.writes()).toEqual([]);
+  });
+
+  it("a note with no collective.ttl behind it is unreadable, never \"not set up\"", async () => {
+    const pod = fakePod({ [SPACE_FILE]: SPACE, [ROOT + "config.ttl"]: NOTE });
+    await expect(read(pod)).rejects.toMatchObject({ code: "unreadable" });
+    await expect(setUpCollective(input, deps(pod))).rejects.toMatchObject({ code: "unreadable" });
+    expect(pod.writes()).toEqual([]);
   });
 
   it("a hand-made config.ttl a stranger can't read, or missing its roster, is never finished from here", async () => {

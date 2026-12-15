@@ -13,7 +13,8 @@
  *
  * Rules this file keeps, each tested in collective.test.ts:
  *
- * 1. **Done is read from the pod, never stored**, and only on proof: `config.ttl` at the pod root parses, the
+ * 1. **Done is read from the pod, never stored**, and only on proof: `collective.ttl` at the pod root (else
+ *    `config.ttl`, the layout before kit ADR 006 §10, which home still writes) parses, the
  *    roster and the inbox IT NAMES exist, and a stranger can read `config.ttl` (an invitation opens before sign-in). `sc:roster` is followed, never assumed: Maakbib's hand-made file
  *    names `members.ttl`, and reads done with nothing written.
  * 2. **Only a 404 is "missing".** A 401 (`expired`) or 403 (`no-control`) says nothing about existence
@@ -242,7 +243,7 @@ export function inviteLink(configUrl: string): string {
 export type Part = "roster" | "inbox" | "public";
 
 export type CollectiveState =
-  /** No `config.ttl` at the pod root (404): the network isn't a collective yet. */
+  /** Neither `collective.ttl` nor `config.ttl` at the pod root (404): the network isn't a collective yet. */
   | { state: "none"; configUrl: string }
   /** Home's own `config.ttl` (it links back to this pod's space.ttl), something missing: a setup that stopped halfway. */
   | { state: "incomplete"; configUrl: string; collective: Collective; missing: Part[]; seeAlso?: string[] }
@@ -252,7 +253,14 @@ export type CollectiveState =
   | { state: "done"; configUrl: string; collective: Collective; link: string; seeAlso?: string[]; ours?: boolean };
 
 const withRoot = (podRoot: string) => (podRoot.endsWith("/") ? podRoot : podRoot + "/");
+/** Where home writes a collective it sets up. Reading looks at `entryUrlsOf`. */
 export const configUrlOf = (podRoot: string) => new URL("config.ttl", withRoot(podRoot)).href;
+/**
+ * The files a collective may be described in, in the order a pod root is searched (kit ADR 006 §10, the
+ * backoffice's `ENTRY_FILES`): `collective.ttl` first. Once a collective has moved, its old `config.ttl` holds
+ * only a note saying where it went, with no collective in it.
+ */
+const entryUrlsOf = (podRoot: string) => ["collective.ttl", "config.ttl"].map((name) => new URL(name, withRoot(podRoot)).href);
 const stranger: Fetch = (u, i) => fetch(u, i);
 
 /** Inside this pod: same origin, under its root. The session's token is never sent anywhere else. */
@@ -298,18 +306,24 @@ async function readableByAnyone(configUrl: string, anonFetch: Fetch): Promise<bo
 }
 
 /**
- * What the pod says about the network as a collective, read now, signed in, and `config.ttl` once more as a
- * stranger (an invitation is opened before sign-in). Home's own config is one whose `rdfs:seeAlso` names this
+ * What the pod says about the network as a collective, read now, signed in, from `collective.ttl` or, when there is
+ * none (a 404, nothing else), `config.ttl`; then that file once more as a stranger (an invitation is opened before sign-in). Home's own config is one whose `rdfs:seeAlso` names this
  * pod's `space.ttl`. Throws a PublishError: `expired` on a 401, `no-control` on a 403 (never read as
- * "missing"), `unreadable` when `config.ttl` is there and can't be used (it doesn't parse, or names a roster
+ * "missing"), `unreadable` when the file is there and can't be used (it doesn't parse, or names a roster
  * or an inbox outside this pod), `unreachable`, `refused`.
  */
 export async function readCollective(podRoot: string, fetchImpl: Fetch = signedIn, anonFetch: Fetch = stranger): Promise<CollectiveState> {
   const root = withRoot(podRoot);
-  const configUrl = configUrlOf(root);
-  const res = await send(fetchImpl, configUrl, { headers: { Accept: "text/turtle" } });
-  if (res.status === 404) return { state: "none", configUrl };
-  if (!res.ok) throw readFailure(res, "Could not read config.ttl");
+  let found: { configUrl: string; res: Response } | null = null;
+  for (const url of entryUrlsOf(root)) {
+    const answer = await send(fetchImpl, url, { headers: { Accept: "text/turtle" } });
+    if (answer.status === 404) continue;
+    if (!answer.ok) throw readFailure(answer, `Could not read ${url.slice(root.length)}`);
+    found = { configUrl: url, res: answer };
+    break;
+  }
+  if (!found) return { state: "none", configUrl: configUrlOf(root) };
+  const { configUrl, res } = found;
   let collective: Collective;
   let seeAlso: string[];
   try {
