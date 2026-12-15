@@ -318,37 +318,35 @@ throwaway pod (`zz-` address), at 1541×751 and on a phone.
 
 ## 14 · A network welcomes its members (#69)
 
-A network's own tile, "Welcome your members" (hex q0 r1), turns its pod into a Solid collective: `inbox/`,
-`config.ttl` (public) and `membres.ttl` (only the owner reads it), and ends on the invitation link. Accepting
-and refusing happen in the backoffice. Run on production with throwaway accounts (`zz-` addresses), at
-1541×751, with the browser's network tab open.
+A network's own tile, "Welcome your members" (hex q0 r1), sends the coordinator to the backoffice, which sets the
+network up as a Solid collective, then shows the invitation link. Home writes none of it. Accepting and refusing
+happen in the backoffice too. Run on production with throwaway accounts (`zz-` addresses), at 1541×751, with the
+browser's network tab open. Needs the backoffice release that reads `?setup=`.
 
-**(a) A new network, end to end.**
+**(a) A new network: set up in the backoffice, and back.**
 
 **Do:** signed out, tile A: "A network", name "ZZ Net", area "Flanders", a description. "Publish it", the pod
-door, create `zz-net`, sign in, "Put it on the map". Then the welcome tile (it opens first). Check the
-description is prefilled from tile A's, type a title, press "Open it to members". Copy the link. In a private
-window, open it, sign in to the backoffice as another `zz-` account, "Ask to join". Back in the backoffice
-signed in as `zz-net`, accept the request.
+door, create `zz-net`, sign in, "Put it on the map". Then the welcome tile (it opens first). Press "Check again".
+Press "Set it up in the backoffice ↗", sign in there as `zz-net`, look at the form, come back to home's tab without
+pressing its button, then go and press it, and come back again.
 
 **Expect:**
 - A space never sees this tile (describe a space in a fresh tab: no hex at q0 r1).
-- The form is one Bernard line, two fields, one button; no pop-up, no scroll at 1541×751.
-- In the network tab, in this order: `PUT inbox/`, `PUT inbox/.acl`, `PUT membres.ttl`, `PUT membres.ttl.acl`,
-  `PUT config.ttl`, `PUT config.ttl.acl`, one `PATCH space.ttl`; every PUT with `If-None-Match: *`, the PATCH
-  with `If-Match` and an insert only. Nothing under `/profile/`.
-- `config.ttl` reads `<#zz-net> a sc:Collective, foaf:Group`, `foaf:name "ZZ Net"`, the title and description
-  under `https://schema.org/`, `sc:roster <membres.ttl>`, `ldp:inbox <inbox/>`, `rdfs:seeAlso <space.ttl#space>`.
-  `space.ttl` gained `rdfs:seeAlso <…/config.ttl#zz-net>` and nothing else changed.
-- The tile ends on the link `https://backoffice.mapsofmaking.org/?collective=https://zz-net.pod.mapsofmaking.org/config.ttl`,
-  Copy puts it on the clipboard, and "Requests to join arrive in the backoffice" opens the backoffice.
-- The backoffice shows the invitation with the title and description typed here. Ask to join works; Accept
-  works, with **no 404** (the roster is there), and the new member can then read `membres.ttl`.
-- Signed out and in again: the tile is done (read from the pod) and shows the link. Pressing nothing writes
-  nothing.
-- Anonymously (a private window, no sign-in), `config.ttl` reads; `membres.ttl` and `inbox/` answer 401.
-- Press again after a run that stopped (cut the network mid-setup): `PUT inbox/` answers 409 on CSS 7.3 and is
-  read as "already there"; the run carries on and nothing is written twice.
+- The tile is one Bernard line, one sentence, the link and "Check again": no form, no pop-up, no scroll at 1541×751.
+- The link opens a new tab at
+  `https://backoffice.mapsofmaking.org/?setup=https://zz-net.pod.mapsofmaking.org/&title=ZZ%20Net&description=…`, and
+  the form there holds the name and the description.
+- "Check again" says "Nothing new in your pod yet." Back without having set it up: the tile looks the same, without
+  a flicker, and the keyboard focus is still on the link.
+- Back after setting it up: the tile shows the invitation by itself, ending in `/collective.ttl`, and its hex says
+  done. Copy puts the link on the clipboard; "Requests to join arrive in the backoffice" opens the backoffice.
+- Home's own requests for the tile are GET and HEAD only (`collective.ttl`, `config.ttl`, the roster, `inbox/`).
+- With the network cut, "Check again" says the pod isn't answering and the link stays.
+- Signed out and in again: the tile is done (read from the pod) and shows the link.
+- In a private window, the invitation opens; another `zz-` account asks to join, and `zz-net` can accept it.
+
+**A network home set up before (`config.ttl`, `membres.ttl`).** **Do:** sign in as one. **Expect:** the tile is done as
+before, its link ending in `/config.ttl`, the members list under it (§16), and nothing written to either file.
 
 **(b) Maakbib, made by hand: done, nothing written.**
 
@@ -359,7 +357,7 @@ signed in as `zz-net`, accept the request.
 are GET and HEAD only (`collective.ttl`, `collective/members.ttl`, `inbox/`): **no PUT and no PATCH** to
 `collective.ttl`, `config.ttl`, `collective/members.ttl`, `members.ttl`, `membres.ttl`, `inbox/`, `space.ttl` or any `.acl`, and `space.ttl` is not even read by the tile. One write is expected, once,
 and is not the tile's: the sign-in brings home's section of `settings/README.md` up to date, because the
-footprint list grew with this slice (and, if the space isn't in the public Type Index yet, it is listed there).
+footprint list changed (and, if the space isn't in the public Type Index yet, it is listed there).
 
 **Observed:**
 

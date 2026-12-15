@@ -1,105 +1,83 @@
 /**
- * "Welcome your members" (#69), a network's own tile: the network becomes a Solid collective, and the tile ends
- * on the invitation link. Accepting and refusing stay in the backoffice.
+ * "Welcome your members" (#69), a network's own tile: the network as a Solid collective, ending on the invitation
+ * link. The backoffice sets the collective up and answers the requests (docs/decisions.md, 2026-12-15); this tile
+ * only reads the pod.
  *
  * The state is read from the pod every time the tile is mounted (lib/collective.ts `readCollective`), never
- * kept: not set up, a short form (the invitation's title, and what joining means, prefilled from the network's
- * file) and one button; a setup that stopped halfway, one button that carries on; done, the link, a Copy
- * button, and where requests arrive. A pod that can't be read, or a session that ended, says so and offers no
- * button that writes: only a pod with no collective file (a 404) makes the form appear.
+ * kept: not set up, one link to the backoffice's set-up, filled in from the network's file; something missing,
+ * what it is and that the backoffice fixes it; done, the invitation, a Copy button, and where requests arrive. A pod
+ * that can't be read, or a session that ended, says so. Not done yet, the pod is read again when the person comes
+ * back to the tab or the tile, or presses "Check again".
  *
- * One voice (Bernard's line), one form, no pop-up. The box is the page's: it outlives a redraw (tool.ts's
- * pattern), so what is typed stays. Its words are the tree's (`onb:uiWelcome*` on `:welcome`).
+ * One voice (Bernard's line), no pop-up. The box is the page's: it outlives a redraw (tool.ts's pattern). Its
+ * words are the tree's (`onb:uiWelcome*` on `:welcome`).
  */
 import type { Tile } from "../tree/parse";
 import { BACKOFFICE_URL } from "../config";
-import type { Collective, CollectiveState } from "../lib/collective";
+import { setupLink, type Collective, type CollectiveState } from "../lib/collective";
 import { PublishError } from "../lib/publish";
 import { claimLink, memberCard, type Member } from "../lib/members";
 import { bernard, esc } from "./html";
 import { tileUi } from "./tilewords";
 
 export const WELCOME_UI_KEYS = [
-  "uiWelcomeLoading", "uiWelcomeSlogan", "uiWelcomeSloganPlaceholder", "uiWelcomeDescription", "uiWelcomeDescriptionHint",
-  "uiWelcomeGo", "uiWelcomeWorking", "uiWelcomeUnfinished", "uiWelcomeFinish", "uiWelcomeLinkLabel", "uiWelcomeCopy",
-  "uiWelcomeCopied", "uiWelcomeRequests", "uiWelcomeNeedsPod", "uiWelcomeNoName", "uiWelcomeExpired", "uiWelcomeNoAccess",
-  "uiWelcomeBroken", "uiWelcomeConflict", "uiWelcomeRules", "uiWelcomeWider", "uiWelcomeNotPublic", "uiWelcomeUnreachable",
-  "uiWelcomeRefused", "uiWelcomeUnconfirmed", "uiWelcomeRetry", "uiWelcomeNoRead", "uiWelcomeNotOurs", "uiWelcomeMissingRoster",
-  "uiWelcomeMissingInbox", "uiWelcomeMissingPublic", "uiWelcomeRosterTaken", "uiWelcomeConfigTaken",
+  "uiWelcomeLoading", "uiWelcomeSetupHow", "uiWelcomeSetup", "uiWelcomeCheck", "uiWelcomeNothingNew", "uiWelcomeLinkLabel",
+  "uiWelcomeCopy", "uiWelcomeCopied", "uiWelcomeRequests", "uiWelcomeNeedsPod", "uiWelcomeExpired", "uiWelcomeBroken",
+  "uiWelcomeUnreachable", "uiWelcomeRefused", "uiWelcomeRetry", "uiWelcomeNoRead", "uiWelcomeMissing", "uiWelcomeMissingRoster",
+  "uiWelcomeMissingInbox", "uiWelcomeMissingPublic",
   "uiMembersTitle", "uiMembersTitleOne", "uiMembersShortened", "uiMembersLoading", "uiMembersNone", "uiMembersFailed", "uiMembersOnPod", "uiMembersOnFile",
   "uiMembersNoContact", "uiMembersAsked", "uiMembersIn", "uiMembersCopy", "uiMembersCopied", "uiMembersSee", "uiMembersMessage", "uiMembersMessageClaim",
 ] as const;
 export type WelcomeUiKey = (typeof WELCOME_UI_KEYS)[number];
 export const welcomeWords = (tile: Pick<Tile, "ui"> | undefined) => tileUi<WelcomeUiKey>(tile, "the welcome tile");
 
-/** What the invitation says: typed on the form, written into config.ttl. */
-export interface WelcomeWords {
-  slogan: string;
-  description: string;
-}
-
 export interface WelcomeDeps {
   tile: Tile;
-  /** The network's name and description, from its file: the placeholder and the prefill. */
+  /** The network's pod, and its name and description from its file: what the link to the backoffice carries. */
+  podRoot: string;
   name: string;
   description: string;
   load: () => Promise<CollectiveState>;
-  setUp: (words: WelcomeWords) => Promise<CollectiveState>;
   /** The spaces the map counts as the network's members (#74), and where each stands, read once the tile is done. Absent: no list. */
   members?: (collective: Collective) => Promise<Member[]>;
-  /** The pod says done (after a setup, or read so): the page marks the tile done in this tab. */
+  /** The pod says done: the page marks the tile done in this tab. */
   onDone?: () => void;
 }
 
 export interface WelcomeHandle {
-  /** A setup is writing: the page holds the tiles still. */
-  busy(): boolean;
+  /** The tile is on screen again: the pod is read again, quietly, unless it is done. */
+  recheck(): void;
   destroy(): void;
 }
 
-type Status = "loading" | "form" | "unfinished" | "working" | "done" | "failed";
+type Status = "loading" | "none" | "incomplete" | "done" | "failed";
 
 interface State {
   status: Status;
-  slogan: string;
-  description: string;
-  /** Why the last read or setup failed, in the tree's words. */
+  /** What is missing, or why the read failed, in the tree's words. */
   message: string;
-  /** What a failure offers: read again, press the button again (the form is kept), or nothing (fix it elsewhere). */
-  retry: "read" | "setup" | "none";
-  /** Where a setup was started from: the form, or the "carry on" button. */
-  from: "form" | "unfinished";
+  /** A failed read that reading again may fix. */
+  retry: boolean;
+  /** Not set up: the backoffice's set-up for this pod. */
+  setup: string;
+  /** Done: the invitation. */
   link: string;
   copied: boolean;
   /** The members list (#74), apart from the link: a map that can't be read costs the list, never the invitation. */
   members: { status: "idle" | "loading" | "read" | "failed"; list: Member[]; copied: string | null };
 }
 
-/** An error about the file a collective is described in, whichever layout it has (lib/collective.ts). */
-const ENTRY_FILE = /(?:collective|config)\.ttl/;
-
-/** A failure in the tree's words. `reading`: it came from reading the pod, not from writing to it. */
-export function welcomeFailure(err: unknown, ui: ReturnType<typeof welcomeWords>, reading: boolean): { message: string; retry: State["retry"] } {
+/** A failed read in the tree's words, and whether reading again may fix it. */
+export function welcomeFailure(err: unknown, ui: ReturnType<typeof welcomeWords>): { message: string; retry: boolean } {
   const e = err instanceof PublishError ? err : new PublishError("refused", String(err));
   switch (e.code) {
-    case "expired": return { message: ui("uiWelcomeExpired"), retry: "none" };
+    case "expired": return { message: ui("uiWelcomeExpired"), retry: false };
     // 403: this account may not; signing in again won't change it (unlike a 401).
-    case "no-control": return { message: ui(reading ? "uiWelcomeNoRead" : "uiWelcomeNoAccess"), retry: "none" };
-    case "taken": return { message: ui(ENTRY_FILE.test(e.message) ? "uiWelcomeConfigTaken" : "uiWelcomeRosterTaken"), retry: "none" };
-    case "incomplete": return { message: ui("uiWelcomeNoName"), retry: "none" };
-    // A collective file that can't be used is the owner's to fix, never this page's to rewrite.
-    case "unreadable":
-      return reading || ENTRY_FILE.test(e.message)
-        ? { message: ui("uiWelcomeBroken", { why: e.message }), retry: "none" }
-        : { message: ui("uiWelcomeRefused"), retry: "setup" };
-    case "conflict": return { message: ui("uiWelcomeConflict"), retry: "setup" };
-    case "rules-unknown":
-    case "no-wac": return { message: ui("uiWelcomeRules"), retry: "none" };
-    case "rules-wider": return { message: ui("uiWelcomeWider"), retry: "none" };
-    case "not-public": return { message: ui("uiWelcomeNotPublic"), retry: "setup" };
-    case "unreachable": return { message: ui("uiWelcomeUnreachable"), retry: reading ? "read" : "setup" };
-    case "unconfirmed": return { message: ui("uiWelcomeUnconfirmed"), retry: "setup" };
-    default: return { message: ui("uiWelcomeRefused"), retry: reading ? "read" : "setup" };
+    case "no-control": return { message: ui("uiWelcomeNoRead"), retry: false };
+    // A collective file that can't be used is the owner's to fix.
+    case "unreadable": return { message: ui("uiWelcomeBroken", { why: e.message }), retry: false };
+    case "unreachable": return { message: ui("uiWelcomeUnreachable"), retry: true };
+    default: return { message: ui("uiWelcomeRefused"), retry: true };
   }
 }
 
@@ -200,75 +178,57 @@ export function renderWelcome(tile: Tile, s: State, name: string): string {
       <section class="wb-welcome-members" id="welcome-members">${renderMembers(tile, s, name)}</section>`;
   }
 
-  const busy = s.status === "working";
-  const failed = s.status === "failed";
-  // A read that failed: no form, nothing to write from; only reading again, when that can help.
-  if (failed && s.retry !== "setup") {
-    return `${head}${bernard(tile.lines.say)}${status(s.message, true)}${
-      s.retry === "read" ? `<div class="wb-out"><button type="button" class="btn" id="welcome-retry">${esc(ui("uiWelcomeRetry"))}</button></div>` : ""
-    }`;
+  const check = `<button type="button" class="btn" id="welcome-check">${esc(ui("uiWelcomeCheck"))}</button>`;
+  // What a later read says: last, so a line that appears there moves nothing above it.
+  const note = `<p class="wb-aside" id="welcome-note" role="status"></p>`;
+  if (s.status === "none") {
+    return `${head}${bernard(tile.lines.say)}
+      <div class="wb-form">
+        <p class="wb-aside">${esc(ui("uiWelcomeSetupHow"))}</p>
+        <div class="wb-form-actions">
+          <a class="btn btn-primary wb-cta" id="welcome-setup" href="${esc(s.setup)}" target="_blank" rel="noopener">${esc(ui("uiWelcomeSetup"))}</a>
+          ${check}
+        </div>
+        ${note}
+      </div>`;
   }
-  const line = busy ? ui("uiWelcomeWorking") : failed ? s.message : "";
-  const button = (id: string, key: WelcomeUiKey, type = "button") =>
-    `<button type="${type}" class="btn btn-primary wb-cta" id="${id}"${busy ? ' disabled aria-busy="true"' : ""}>${esc(ui(key))}</button>`;
-  if (s.from === "unfinished" && (s.status === "unfinished" || busy || failed)) {
-    return `${head}${bernard(tile.lines.say)}<p class="wb-aside">${esc(ui("uiWelcomeUnfinished"))}</p>
-      ${status(line, failed)}<div class="wb-form-actions">${button("welcome-go", "uiWelcomeFinish")}</div>`;
-  }
-  const dis = busy ? " disabled" : "";
-  return `${head}${bernard(tile.lines.say)}
-    <form id="f-welcome" class="wb-form" novalidate>
-      <label class="wb-field" for="f-welcome-slogan">${esc(ui("uiWelcomeSlogan"))}
-        <input id="f-welcome-slogan" name="slogan" type="text" autocomplete="off" value="${esc(s.slogan)}"
-          placeholder="${esc(ui("uiWelcomeSloganPlaceholder", { name }))}"${dis} />
-      </label>
-      <label class="wb-field" for="f-welcome-description">${esc(ui("uiWelcomeDescription"))}
-        <textarea id="f-welcome-description" name="description" rows="3" aria-describedby="f-welcome-description-hint"${dis}>${esc(s.description)}</textarea>
-        <span class="hint" id="f-welcome-description-hint">${esc(ui("uiWelcomeDescriptionHint"))}</span>
-      </label>
-      ${status(line, failed)}
-      <div class="wb-form-actions">${button("welcome-go", "uiWelcomeGo", "submit")}</div>
-    </form>`;
+  const said = head + bernard(tile.lines.say) + status(s.message, true);
+  if (s.status === "incomplete") return `${said}<div class="wb-form"><div class="wb-out">${check}</div>${note}</div>`;
+  return s.retry ? `${said}<div class="wb-out"><button type="button" class="btn" id="welcome-retry">${esc(ui("uiWelcomeRetry"))}</button></div>` : said;
 }
 
 /** Mounts the tile's body into the page's box, reads the pod, and answers the coordinator's presses. */
 export function mountWelcome(box: HTMLElement, deps: WelcomeDeps): WelcomeHandle {
   const ui = welcomeWords(deps.tile);
   const life = new AbortController();
-  const s: State = { status: "loading", slogan: "", description: deps.description, message: "", retry: "none", from: "form", link: "", copied: false,
+  const s: State = { status: "loading", message: "", retry: false, setup: setupLink(deps.podRoot, deps.name, deps.description), link: "", copied: false,
     members: { status: "idle", list: [], copied: null } };
-  let working = false;
-
-  const paint = (focus: string | null = null) => {
-    if (life.signal.aborted) return;
-    box.innerHTML = renderWelcome(deps.tile, s, deps.name);
-    if (focus) box.querySelector<HTMLElement>(focus)?.focus();
-  };
 
   /**
-   * The pod's answer, drawn: the form only on "none", carrying on only on "incomplete" (home's own config), the
-   * link only on "done". A config home didn't write, with something missing, is said in plain words, no button.
+   * Draws the state. Focus that was in the box stays in it: on what is said, else on the title. `drawn` runs before
+   * that: the page may move the box.
    */
-  const show = (read: CollectiveState, focus: string | null) => {
-    if (read.state === "foreign") {
-      const part = { roster: ui("uiWelcomeMissingRoster"), inbox: ui("uiWelcomeMissingInbox"), public: ui("uiWelcomeMissingPublic") };
-      Object.assign(s, { status: "failed", retry: "none", message: ui("uiWelcomeNotOurs", { missing: read.missing.map((m) => part[m]).join("; ") }) });
-      paint(focus ? "#welcome-status" : null);
-      return;
-    }
-    if (read.state === "done") {
-      s.status = "done";
-      s.link = read.link;
+  const paint = (drawn?: () => void) => {
+    const had = box.contains(document.activeElement);
+    box.innerHTML = renderWelcome(deps.tile, s, deps.name);
+    drawn?.();
+    if (had) (box.querySelector<HTMLElement>("#welcome-status") ?? box.querySelector<HTMLElement>(".wb-step-title"))?.focus();
+  };
+
+  /** The pod's answer, drawn only if it says something else than the screen does; false: nothing new. */
+  const show = (read: CollectiveState): boolean => {
+    const part = { roster: ui("uiWelcomeMissingRoster"), inbox: ui("uiWelcomeMissingInbox"), public: ui("uiWelcomeMissingPublic") };
+    const message = read.state === "incomplete" ? ui("uiWelcomeMissing", { missing: read.missing.map((m) => part[m]).join("; ") }) : "";
+    if (read.state === s.status && message === s.message) return false;
+    Object.assign(s, { status: read.state, message });
+    if (read.state !== "done") {
       paint();
-      deps.onDone?.();
-      void readMembers(read.collective);
-      if (focus) box.querySelector<HTMLElement>(focus)?.focus();
-      return;
+      return true;
     }
-    s.from = read.state === "incomplete" ? "unfinished" : "form";
-    s.status = read.state === "incomplete" ? "unfinished" : "form";
-    s.message = "";
-    paint(focus);
+    s.link = read.link;
+    paint(deps.onDone);
+    void readMembers(read.collective);
+    return true;
   };
 
   /** Once, when done: only the members' part is drawn again, so the link and its focus stay. */
@@ -290,55 +250,66 @@ export function mountWelcome(box: HTMLElement, deps: WelcomeDeps): WelcomeHandle
     draw();
   };
 
-  const read = async (focus: string | null) => {
-    s.status = "loading";
+  /** The first read, and "Try again" after one that failed: the screen waits for it. */
+  const read = async () => {
+    Object.assign(s, { status: "loading", message: "" });
     paint();
     try {
-      show(await deps.load(), focus);
+      const found = await deps.load();
+      if (!life.signal.aborted) show(found);
     } catch (err) {
-      Object.assign(s, { status: "failed" }, welcomeFailure(err, ui, true));
+      if (life.signal.aborted) return;
       console.warn("The collective could not be read:", err);
-      paint(focus ? "#welcome-status" : null);
+      Object.assign(s, { status: "failed" }, welcomeFailure(err, ui));
+      paint();
     }
   };
 
-  const setUp = async () => {
-    if (working) return;
-    const form = box.querySelector<HTMLFormElement>("#f-welcome");
-    if (form) {
-      s.slogan = (form.elements.namedItem("slogan") as HTMLInputElement).value;
-      s.description = (form.elements.namedItem("description") as HTMLTextAreaElement).value;
+  const note = (text: string, error = false) => {
+    const line = box.querySelector<HTMLElement>("#welcome-note");
+    if (!line) return;
+    line.className = error ? "hint is-error" : "wb-aside";
+    line.textContent = text;
+  };
+
+  let checking = false;
+  let asked = false;
+  /**
+   * Reads the pod again while it isn't done, one read at a time. Quiet: the screen changes only if the pod says
+   * something new. Nothing new is said only to someone who pressed; a read that failed is said, and the screen stays.
+   */
+  const recheck = async (pressed = false) => {
+    if ((s.status !== "none" && s.status !== "incomplete") || !box.isConnected) return;
+    if (pressed) {
+      asked = true;
+      note(ui("uiWelcomeLoading"));
     }
-    working = true;
-    s.status = "working";
-    paint();
+    if (checking) return;
+    checking = true;
     try {
-      const done = await deps.setUp({ slogan: s.slogan, description: s.description });
-      working = false;
-      show(done, "#welcome-link-label");
+      const found = await deps.load();
+      // Another tile is open by now: drawing would redraw that one. This one is read again when it is opened.
+      if (life.signal.aborted || !box.isConnected) return;
+      if (!show(found)) note(asked ? ui("uiWelcomeNothingNew") : "");
     } catch (err) {
-      working = false;
-      Object.assign(s, { status: "failed" }, welcomeFailure(err, ui, false));
-      console.warn("The collective was not set up:", err);
-      paint("#welcome-status");
+      if (life.signal.aborted) return;
+      console.warn("The collective could not be read again:", err);
+      note(welcomeFailure(err, ui).message, true);
+    } finally {
+      checking = false;
+      asked = false;
     }
   };
 
-  box.addEventListener("submit", (event) => {
-    if ((event.target as HTMLElement).id !== "f-welcome") return;
-    event.preventDefault();
-    void setUp();
-  }, { signal: life.signal });
-  box.addEventListener("input", (event) => {
-    const t = event.target as HTMLInputElement;
-    if (t.name === "slogan") s.slogan = t.value;
-    if (t.name === "description") s.description = t.value;
+  // Back from the backoffice's tab.
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") void recheck();
   }, { signal: life.signal });
   box.addEventListener("click", (event) => {
     const target = (event.target as Element).closest<HTMLElement>("button");
     if (!target) return;
-    if (target.id === "welcome-go" && target.getAttribute("type") !== "submit") void setUp();
-    else if (target.id === "welcome-retry") void read("#welcome-status");
+    if (target.id === "welcome-check") void recheck(true);
+    else if (target.id === "welcome-retry") void read();
     else if (target.dataset.memberCopy !== undefined) {
       const member = s.members.list[Number(target.dataset.memberCopy)];
       if (!member) return;
@@ -369,6 +340,6 @@ export function mountWelcome(box: HTMLElement, deps: WelcomeDeps): WelcomeHandle
     }
   }, { signal: life.signal });
 
-  void read(null);
-  return { busy: () => working, destroy: () => life.abort() };
+  void read();
+  return { recheck: () => void recheck(), destroy: () => life.abort() };
 }

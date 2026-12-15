@@ -94,7 +94,7 @@ import { moveIdle, moveWords, renderMovePanel, type MoveState } from "./move";
 import { findPlace as geocode, shortPlace } from "./where";
 import type { Tile } from "../tree/parse";
 import { mountTool, type ToolHandle } from "./tool";
-import { mountWelcome, type WelcomeHandle, type WelcomeWords } from "./welcome";
+import { mountWelcome, type WelcomeHandle } from "./welcome";
 import type { Collective, CollectiveState } from "../lib/collective";
 import type { Member } from "../lib/members";
 import type { Edit, Profile, SaveResult } from "../lib/profile";
@@ -173,10 +173,10 @@ export interface PageOptions {
   /** The space file's text as the pod held it at sign-in: tile C shows it (14.6, live sources only). */
   spaceText?: string | null;
   /**
-   * The welcome tile (#69), signed in with a pod: the collective read from the pod, and set up there. Absent:
-   * signed out, and the tile says it needs the pod.
+   * The welcome tile (#69), signed in with a pod: the collective read from the pod. Absent: signed out, and the
+   * tile says it needs the pod.
    */
-  welcome?: { load: () => Promise<CollectiveState>; setUp: (words: WelcomeWords) => Promise<CollectiveState>; members?: (collective: Collective) => Promise<Member[]> };
+  welcome?: { podRoot: string; load: () => Promise<CollectiveState>; members?: (collective: Collective) => Promise<Member[]> };
 }
 
 /** null: never set, the width decides. */
@@ -489,10 +489,10 @@ export function renderPage(root: HTMLElement, base: Tree, opts: PageOptions): Pa
       welcomeBox.className = "wb-welcome-box";
       welcome = mountWelcome(welcomeBox, {
         tile,
+        podRoot: opts.welcome.podRoot,
         name: opts.draft.name ?? "",
         description: opts.draft.description ?? "",
         load: opts.welcome.load,
-        setUp: opts.welcome.setUp,
         members: opts.welcome.members,
         // The pod says done: the hexes say so in this tab too, as the next sign-in reads it from the pod.
         onDone: () => {
@@ -503,6 +503,8 @@ export function renderPage(root: HTMLElement, base: Tree, opts: PageOptions): Pa
       });
     }
     mount.replaceWith(welcomeBox);
+    // Opened again, not done yet: it may have been set up in the backoffice meanwhile.
+    welcome?.recheck();
   };
 
   /** The draft follows what the file now says, so the other tiles' previews don't show an older space. */
@@ -535,7 +537,7 @@ export function renderPage(root: HTMLElement, base: Tree, opts: PageOptions): Pa
 
   const select = (id: string) => {
     // A create is in flight: a redraw now would drop its answer (the form is replaced). Tiles wait for it.
-    if (creating || publishing || savingHours || savingLogo || moving || welcome?.busy()) return;
+    if (creating || publishing || savingHours || savingLogo || moving) return;
     podReady = null;
     selected = id;
     editing = false;

@@ -8,10 +8,20 @@ Kit-level decisions (Solid, ACLs, sign-in) are ADRs in the kit repo; this file o
 
 ## 2026-12-15
 
+- **The backoffice sets a network up as a collective; home no longer does** (Nicolas; supersedes "Welcome your
+  members" from home, 2026-11-20, #69). Home wrote the layout before (`config.ttl`, `membres.ttl`); the backoffice
+  writes the current one (`collective.ttl`, `collective/members.ttl`, kit ADR 006 §10), and one writer is enough.
+  With no collective in the pod, the welcome tile links to `<backoffice>/?setup=<pod root>&title=…&description=…`,
+  the name and description from the network's file.
+  The link only fills in the backoffice's form; a text longer than it takes (200 and 2000 characters) is left out,
+  not cut. Back in home's tab, the tile reads the pod again and shows the invitation once it is there. A collective
+  file with something missing is said and fixed in the backoffice, whoever wrote it. Home only reads the collective
+  now; networks it set up before keep working from `config.ttl`, with nothing to move.
+
 - **A collective is read from `collective.ttl` first, then `config.ttl`** (kit ADR 006 §10, the backoffice's
   `ENTRY_FILES`). Maakbib's collective moved: its `config.ttl` is now a note with no collective in it, and the
   welcome tile took that for a file it can't read. Only a 404 on `collective.ttl` goes on to `config.ttl`. Home
-  still sets a new network up in the layout before (`config.ttl`, `membres.ttl`): changing that is its own decision.
+  still set a new network up in the layout before (`config.ttl`, `membres.ttl`) at that point: see the entry above.
 
 - **The members list offers "ask to join" only to spaces that haven't.** Since the map reads `org:memberOf` from
   each account's profile (map #128), the welcome tile lists spaces that already asked. Each row is now one of
@@ -65,7 +75,8 @@ Kit-level decisions (Solid, ACLs, sign-in) are ADRs in the kit repo; this file o
   nothing draws, opens or checks it there. It is data like the `*ForNetwork` words; no tile's code names a
   kind. A tile may not require another kind's tile (the tree is refused).
 
-- **"Welcome your members": the network becomes a Solid collective from home** (#69, `review`). The tile writes,
+- **"Welcome your members": the network becomes a Solid collective from home** (#69, `review`; superseded
+  2026-12-15: the backoffice sets it up, home only reads, and done is read as described here). The tile writes,
   each step only if missing and every new file with `If-None-Match: *`: `inbox/` (anyone signed in may
   append, as the backoffice's `createInbox`), the roster `membres.ttl` with rules of its own (only the
   owner), then `config.ttl` in the backoffice template's shape and public, then one line in `space.ttl`.

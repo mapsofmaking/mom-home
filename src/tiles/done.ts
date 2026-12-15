@@ -69,7 +69,7 @@ export const DONE_CHECKS: Readonly<Record<string, DoneCheck>> = {
   // change, "Update it once" (14.6 S1, #36): the space's file says its opening hours. Tile A doesn't ask for
   // them, so hours in the file were set here (or by the coordinator's own edit, which counts the same).
   change: async (ctx) => ctx.space !== null && !!ctx.spaceData?.hours?.trim(),
-  // welcome, "Welcome your members" (#69): config.ttl parses, and the roster and inbox it names exist.
+  // welcome, "Welcome your members" (#69): the collective's file parses and is public, its roster and inbox exist.
   welcome: async (ctx) => ctx.collective?.state === "done",
   join: notYet, // → its story: org:memberOf a network
   event: notYet,
