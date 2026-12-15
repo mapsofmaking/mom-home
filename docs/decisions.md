@@ -13,6 +13,15 @@ Kit-level decisions (Solid, ACLs, sign-in) are ADRs in the kit repo; this file o
   welcome tile took that for a file it can't read. Only a 404 on `collective.ttl` goes on to `config.ttl`. Home
   still sets a new network up in the layout before (`config.ttl`, `membres.ttl`): changing that is its own decision.
 
+- **The members list offers "ask to join" only to spaces that haven't.** Since the map reads `org:memberOf` from
+  each account's profile (map #128), the welcome tile lists spaces that already asked. Each row is now one of
+  three: in the network's roster, a member; its account asked (the map's `asked`), said so, with the answer left to
+  the backoffice; else the message to copy, as before. Asked and not in the roster may be waiting or refused: home
+  can't tell, so it doesn't say. The roster is private: home reads it with the owner's session, from this pod only,
+  and sends, logs and stores nothing of it. One that can't be read costs the word "member", never the list. A space still on a file
+  outside a pod has no account to look for, so it keeps the message even if its account is in the roster. This is
+  the owner's own screen; what the public card may show is mapsofmaking/maps_of_making#127.
+
 ## 2026-11-20
 
 - **After the first live run of the import (Nicolas):** a place outside any country (Mother Sands, at sea) has

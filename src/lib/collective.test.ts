@@ -10,7 +10,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("./auth", () => ({ authFetch: vi.fn() }));
 const { authFetch } = await import("./auth");
-const { configTurtle, inviteLink, parseCollectiveConfig, readCollective, rosterTurtle, setUpCollective } = await import("./collective");
+const { configTurtle, inviteLink, parseCollectiveConfig, readCollective, readRoster, rosterTurtle, setUpCollective } = await import("./collective");
 
 const ROOT = "https://zz-net.pod.example/";
 const OWNER = "https://zz-net.pod.example/profile/card#me";
@@ -198,6 +198,42 @@ describe("done is read from the pod (#69)", () => {
     const pod = fakePod({ [ROOT + "config.ttl"]: elsewhere });
     await expect(read(pod)).rejects.toMatchObject({ code: "unreadable", message: expect.stringContaining("outside this pod") });
     expect(pod.calls.some((c) => c.url.startsWith("https://elsewhere.example/"))).toBe(false);
+  });
+});
+
+describe("the roster, read for the members list", () => {
+  const ROSTER = ROOT + "collective/members.ttl";
+  const A = "https://a.pod.example/profile/card#me", B = "https://b.pod.example/profile/card#me", C = "https://c.pod.example/profile/card#me";
+  const collective = parseCollectiveConfig(MOVED, ROOT + "collective.ttl");
+  const listed = (group: string, who: string) => `<${group}> <http://xmlns.com/foaf/0.1/member> <${who}> .\n`;
+
+  it("the members under the collective's IRI and the one it had before its move, not another group's; one GET", async () => {
+    const pod = fakePod({ [ROSTER]: listed("../collective.ttl#maakbib", A) + listed("../config.ttl#maakbib", B) + listed("../config.ttl#other", C) });
+    expect([...(await readRoster(collective, ROOT, pod.fetch))!]).toEqual([A, B]);
+    expect(pod.calls.map((c) => `${c.method} ${c.url}`)).toEqual(["GET " + ROSTER]);
+  });
+
+  it("a collective still in config.ttl: only its own IRI; an empty roster is an answer", async () => {
+    const before = parseCollectiveConfig(MAAKBIB, ROOT + "config.ttl");
+    const pod = fakePod({ [ROOT + "members.ttl"]: listed(before.group, A) + listed(ROOT + "collective.ttl#maakbib", B) });
+    expect([...(await readRoster(before, ROOT, pod.fetch))!]).toEqual([A]);
+    expect((await readRoster(collective, ROOT, fakePod({ [ROSTER]: "" }).fetch))!.size).toBe(0);
+  });
+
+  it("can't be read (refused, gone, no answer, not Turtle): null, and nothing it holds in the console", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    for (const code of [401, 403, 404, 500]) expect(await readRoster(collective, ROOT, fakePod({}, { [ROSTER]: code }).fetch)).toBeNull();
+    expect(await readRoster(collective, ROOT, async () => { throw new TypeError("offline"); })).toBeNull();
+    expect(await readRoster(collective, ROOT, fakePod({ [ROSTER]: listed(collective.group, A) + `<${B}> <${C}>` }).fetch)).toBeNull();
+    expect(warn).toHaveBeenCalled();
+    expect(JSON.stringify(warn.mock.calls)).not.toContain("profile/card");
+    warn.mockRestore();
+  });
+
+  it("a roster outside this pod is never asked for", async () => {
+    const pod = fakePod({});
+    expect(await readRoster({ ...collective, roster: "https://elsewhere.example/members.ttl" }, ROOT, pod.fetch)).toBeNull();
+    expect(pod.calls).toEqual([]);
   });
 });
 

@@ -411,6 +411,7 @@ one white row: "Ingegno Maker Space ↗" (opens `?space=ingegno-maker-space-dron
 to send them" on the row, `info@decreatievestem.be · #ingegnomakerspace:matrix.org` under the name (no Facebook,
 no Instagram). No dotted rules. The `maakbib-*` pods are not listed: their files don't name Maakbib
 (`mom:memberOf`), as expected. One `GET /api/network-members`; no other request. No scroll added at 1541×751.
+Since map #128 the spaces whose account asked to join are listed too, and the roster is read: see (d).
 
 **(b) The message** (design N2). **Do:** open "The message you send them", then "Copy a message to send them", paste
 it somewhere. **Expect:** the preview shows Ingegno's message with short links; the pasted one holds them whole:
@@ -428,6 +429,21 @@ taken), publish through a `zz-mothersand` pod up to "Put it on the map". **Expec
 done; the map step says "A space with this name is already on the map, from another address, so the map kept that
 one. …", no "press again" and no "Put it on the map" button left (#82); Bernard's line above says "Your file is in your
 pod, and anyone can read it.", not "Nothing is in it yet"; no second Mother Sands pin. Then delete the zz account with the admin TUI.
+
+**(d) Who already asked, who is a member.** Needs map #129 deployed (`webid` and `asked` in
+`/api/network-members`); before it, every row keeps its button. **Do:** sign in as Maakbib, open the tile, and
+compare with the members and the requests in the backoffice. **Expect:**
+- A space whose account is in the roster says "A member of maakbib." with no button. One that asked and isn't in the
+  roster says "Already asked to join. The answer is given in the backoffice." with no button, the same for a
+  request waiting and one refused. Any other keeps its contact and "Copy a message to send them". That includes
+  Ingegno, even with its account in the roster: the map reads it from a file outside any pod, so nothing links
+  the two until it moves to its pod.
+- "The message you send them" shows a space that still has the button; with none left, the fold isn't there.
+- Network tab: after `GET /api/network-members`, one `GET collective/members.ttl`, on the pod, and nothing sent
+  anywhere else. The console, `localStorage` and `sessionStorage` hold no WebID from the roster but your own.
+- No scroll added at 1541×751 compared with the same list before; at 360 px wide the sentences wrap inside the row.
+
+**Observed:**
 
 ## 17 · Switching WebID, and remembered accounts when signed out (solid-kit-core 0.3)
 

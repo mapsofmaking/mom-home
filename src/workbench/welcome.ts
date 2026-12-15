@@ -13,7 +13,7 @@
  */
 import type { Tile } from "../tree/parse";
 import { BACKOFFICE_URL } from "../config";
-import type { CollectiveState } from "../lib/collective";
+import type { Collective, CollectiveState } from "../lib/collective";
 import { PublishError } from "../lib/publish";
 import { claimLink, memberCard, type Member } from "../lib/members";
 import { bernard, esc } from "./html";
@@ -27,7 +27,7 @@ export const WELCOME_UI_KEYS = [
   "uiWelcomeRefused", "uiWelcomeUnconfirmed", "uiWelcomeRetry", "uiWelcomeNoRead", "uiWelcomeNotOurs", "uiWelcomeMissingRoster",
   "uiWelcomeMissingInbox", "uiWelcomeMissingPublic", "uiWelcomeRosterTaken", "uiWelcomeConfigTaken",
   "uiMembersTitle", "uiMembersTitleOne", "uiMembersShortened", "uiMembersLoading", "uiMembersNone", "uiMembersFailed", "uiMembersOnPod", "uiMembersOnFile",
-  "uiMembersNoContact", "uiMembersCopy", "uiMembersCopied", "uiMembersSee", "uiMembersMessage", "uiMembersMessageClaim",
+  "uiMembersNoContact", "uiMembersAsked", "uiMembersIn", "uiMembersCopy", "uiMembersCopied", "uiMembersSee", "uiMembersMessage", "uiMembersMessageClaim",
 ] as const;
 export type WelcomeUiKey = (typeof WELCOME_UI_KEYS)[number];
 export const welcomeWords = (tile: Pick<Tile, "ui"> | undefined) => tileUi<WelcomeUiKey>(tile, "the welcome tile");
@@ -45,8 +45,8 @@ export interface WelcomeDeps {
   description: string;
   load: () => Promise<CollectiveState>;
   setUp: (words: WelcomeWords) => Promise<CollectiveState>;
-  /** The spaces the map counts as the network's members (#74), read once the tile is done. Absent: no list. */
-  members?: () => Promise<Member[]>;
+  /** The spaces the map counts as the network's members (#74), and where each stands, read once the tile is done. Absent: no list. */
+  members?: (collective: Collective) => Promise<Member[]>;
   /** The pod says done (after a setup, or read so): the page marks the tile done in this tab. */
   onDone?: () => void;
 }
@@ -140,7 +140,8 @@ function messagePreview(text: string): string {
 /**
  * The members under the invitation (#74, design N1/N2 on the onboarding canvas, 2026-11-21): one row each (the
  * name to its card, a file/pod tag, its copy button, how to reach them), then one folded preview of the message
- * for the whole list: the row last copied, else the first.
+ * for the whole list: the row last copied, else the first one to invite. A space that asked to join, or is in the
+ * roster, has nothing to be sent: its row says so where the others say how to reach them, with no button.
  */
 export function renderMembers(tile: Tile, s: State, name: string): string {
   const ui = welcomeWords(tile);
@@ -152,20 +153,26 @@ export function renderMembers(tile: Tile, s: State, name: string): string {
   if (!m.list.length) return said(ui("uiMembersNone", { name }));
   const count = String(m.list.length);
   const title = `<h3 class="wb-members-title" id="welcome-members-title">${esc(ui(m.list.length === 1 ? "uiMembersTitleOne" : "uiMembersTitle", { count, name }))}</h3>`;
+  const toInvite = m.list.filter((x) => x.standing === "invite");
   const rows = m.list.map((member, i) => {
-    const reach = member.contact.length ? member.contact.map((c) => esc(c.value)).join(" · ") : esc(ui("uiMembersNoContact"));
+    const invite = member.standing === "invite";
+    const reach = member.standing === "member" ? esc(ui("uiMembersIn", { name }))
+      : member.standing === "asked" ? esc(ui("uiMembersAsked"))
+      : member.contact.length ? member.contact.map((c) => esc(c.value)).join(" · ") : esc(ui("uiMembersNoContact"));
     return `<li class="wb-member" data-member="${esc(member.id)}">
         <p class="wb-member-name"><a class="inline-link" href="${esc(memberCard(member))}" target="_blank" rel="noopener">${esc(member.name)} ↗</a>
-          <span class="wb-member-kind${member.onPod ? " is-pod" : ""}">${esc(ui(member.onPod ? "uiMembersOnPod" : "uiMembersOnFile"))}</span></p>
+          <span class="wb-member-kind${member.onPod ? " is-pod" : ""}">${esc(ui(member.onPod ? "uiMembersOnPod" : "uiMembersOnFile"))}</span></p>${invite ? `
         <div class="wb-member-act">
           <button type="button" class="btn" data-member-copy="${i}">${esc(ui("uiMembersCopy"))}</button>
           <span class="wb-member-copied" role="status">${m.copied === member.id ? esc(ui("uiMembersCopied")) : ""}</span>
-        </div>
+        </div>` : ""}
         <p class="wb-member-reach">${reach}</p>
       </li>`;
   });
-  const shown = m.list.find((x) => x.id === m.copied) ?? m.list[0];
-  return `${title}<ul class="wb-members" aria-labelledby="welcome-members-title">${rows.join("")}</ul>
+  const list = `${title}<ul class="wb-members" aria-labelledby="welcome-members-title">${rows.join("")}</ul>`;
+  const shown = toInvite.find((x) => x.id === m.copied) ?? toInvite[0];
+  if (!shown) return list;
+  return `${list}
     <details class="wb-message" id="welcome-message"><summary>${esc(ui("uiMembersSee"))}</summary>
       <div class="wb-message-box" id="welcome-message-box">${messagePreview(memberMessage(ui, shown, name, s.link))}</div>
       <p class="wb-aside">${esc(ui("uiMembersShortened"))}</p>
@@ -254,7 +261,7 @@ export function mountWelcome(box: HTMLElement, deps: WelcomeDeps): WelcomeHandle
       s.link = read.link;
       paint();
       deps.onDone?.();
-      void readMembers();
+      void readMembers(read.collective);
       if (focus) box.querySelector<HTMLElement>(focus)?.focus();
       return;
     }
@@ -265,7 +272,7 @@ export function mountWelcome(box: HTMLElement, deps: WelcomeDeps): WelcomeHandle
   };
 
   /** Once, when done: only the members' part is drawn again, so the link and its focus stay. */
-  const readMembers = async () => {
+  const readMembers = async (collective: Collective) => {
     if (!deps.members || s.members.status !== "idle") return;
     s.members.status = "loading";
     const draw = () => {
@@ -274,7 +281,7 @@ export function mountWelcome(box: HTMLElement, deps: WelcomeDeps): WelcomeHandle
     };
     draw();
     try {
-      s.members.list = await deps.members();
+      s.members.list = await deps.members(collective);
       s.members.status = "read";
     } catch (err) {
       console.warn("The network's members could not be read from the map:", err);

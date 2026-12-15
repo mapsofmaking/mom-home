@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { claimLink, readMembers, type Member } from "./members";
+import { describe, expect, it, vi } from "vitest";
+import { claimLink, markMembers, readMembers, type Member } from "./members";
 
 const NET = "https://zz-net.pod.example/space.ttl";
 const answer = (status: number, body: unknown) => {
@@ -29,8 +29,8 @@ describe("a network's members on the map (#74)", () => {
     });
     expect(await readMembers(NET, map.fetchImpl)).toEqual([
       { id: "ingegno", name: "Ingegno", endpoint: "https://gitlab.example/ingegno.json", onPod: false,
-        contact: [{ type: "email", value: "hello@ingegno.example" }, { type: "matrix", value: "#i:matrix.org" }] },
-      { id: "weld-done", name: "weld-done", endpoint: "https://weld-done.pod.example/space.ttl", onPod: true, contact: [] },
+        contact: [{ type: "email", value: "hello@ingegno.example" }, { type: "matrix", value: "#i:matrix.org" }], webId: null, standing: "invite" },
+      { id: "weld-done", name: "weld-done", endpoint: "https://weld-done.pod.example/space.ttl", onPod: true, contact: [], webId: null, standing: "invite" },
     ]);
   });
 
@@ -41,8 +41,32 @@ describe("a network's members on the map (#74)", () => {
     await expect(readMembers(NET, async () => { throw new TypeError("offline"); })).rejects.toMatchObject({ code: "unreachable" });
   });
 
+  it("where each one stands: the account's own request from the map, then the roster", async () => {
+    const card = (id: string) => `https://${id}.pod.example/profile/card#me`;
+    const list = await readMembers(NET, answer(200, {
+      members: [
+        { id: "in", webid: card("in"), asked: true },
+        { id: "waiting", webid: card("waiting"), asked: true },
+        { id: "claims", webid: card("claims"), asked: false },
+        { id: "file", webid: null, asked: false },
+      ],
+    }).fetchImpl);
+    expect(list.map((m) => m.standing)).toEqual(["asked", "asked", "invite", "invite"]);
+    const marked = await markMembers(list, async () => new Set([card("in"), card("someone-else")]));
+    expect(marked.map((m) => [m.id, m.standing])).toEqual([["in", "member"], ["waiting", "asked"], ["claims", "invite"], ["file", "invite"]]);
+    // A roster that can't be read: nobody is called a member, and who asked is still known.
+    expect((await markMembers(list, async () => null)).map((m) => m.standing)).toEqual(["asked", "asked", "invite", "invite"]);
+  });
+
+  it("a map without the new fields: everyone to invite, as before, and the roster isn't read", async () => {
+    const list = await readMembers(NET, answer(200, { members: [{ id: "a" }, { id: "b", asked: "yes" }] }).fetchImpl);
+    const roster = vi.fn(async () => new Set<string>());
+    expect((await markMembers(list, roster)).map((m) => m.standing)).toEqual(["invite", "invite"]);
+    expect(roster).not.toHaveBeenCalled();
+  });
+
   it("a claim link only for a member still on a file, to home with ?from=", () => {
-    const file: Member = { id: "ingegno", name: "Ingegno", endpoint: "https://gitlab.example/ingegno.json", onPod: false, contact: [] };
+    const file: Member = { id: "ingegno", name: "Ingegno", endpoint: "https://gitlab.example/ingegno.json", onPod: false, contact: [], webId: null, standing: "invite" };
     expect(claimLink(file)).toBe("https://home.mapsofmaking.org/?from=https%3A%2F%2Fgitlab.example%2Fingegno.json");
     expect(claimLink({ ...file, onPod: true })).toBeNull();
     expect(claimLink({ ...file, endpoint: "javascript:alert(1)" })).toBeNull();
