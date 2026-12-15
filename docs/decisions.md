@@ -18,7 +18,8 @@ Kit-level decisions (Solid, ACLs, sign-in) are ADRs in the kit repo; this file o
   three: in the network's roster, a member; its account asked (the map's `asked`), said so, with the answer left to
   the backoffice; else the message to copy, as before. Asked and not in the roster may be waiting or refused: home
   can't tell, so it doesn't say. The roster is private: home reads it with the owner's session, from this pod only,
-  and sends, logs and stores nothing of it. One that can't be read costs the word "member", never the list. This is
+  and sends, logs and stores nothing of it. One that can't be read costs the word "member", never the list. A space still on a file
+  outside a pod has no account to look for, so it keeps the message even if its account is in the roster. This is
   the owner's own screen; what the public card may show is mapsofmaking/maps_of_making#127.
 
 ## 2026-11-20

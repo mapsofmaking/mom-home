@@ -435,8 +435,9 @@ pod, and anyone can read it.", not "Nothing is in it yet"; no second Mother Sand
 compare with the members and the requests in the backoffice. **Expect:**
 - A space whose account is in the roster says "A member of maakbib." with no button. One that asked and isn't in the
   roster says "Already asked to join. The answer is given in the backoffice." with no button, the same for a
-  request waiting and one refused. Any other (Ingegno, until its account asks) keeps its contact and "Copy a message
-  to send them".
+  request waiting and one refused. Any other keeps its contact and "Copy a message to send them". That includes
+  Ingegno, even with its account in the roster: the map reads it from a file outside any pod, so nothing links
+  the two until it moves to its pod.
 - "The message you send them" shows a space that still has the button; with none left, the fold isn't there.
 - Network tab: after `GET /api/network-members`, one `GET collective/members.ttl`, on the pod, and nothing sent
   anywhere else. The console, `localStorage` and `sessionStorage` hold no WebID from the roster but your own.
