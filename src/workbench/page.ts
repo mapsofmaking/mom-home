@@ -95,7 +95,7 @@ import { findPlace as geocode, shortPlace } from "./where";
 import type { Tile } from "../tree/parse";
 import { mountTool, type ToolHandle } from "./tool";
 import { mountWelcome, type WelcomeHandle, type WelcomeWords } from "./welcome";
-import type { CollectiveState } from "../lib/collective";
+import type { Collective, CollectiveState } from "../lib/collective";
 import type { Member } from "../lib/members";
 import type { Edit, Profile, SaveResult } from "../lib/profile";
 import type { MoveResult, Place } from "../lib/move";
@@ -176,7 +176,7 @@ export interface PageOptions {
    * The welcome tile (#69), signed in with a pod: the collective read from the pod, and set up there. Absent:
    * signed out, and the tile says it needs the pod.
    */
-  welcome?: { load: () => Promise<CollectiveState>; setUp: (words: WelcomeWords) => Promise<CollectiveState>; members?: () => Promise<Member[]> };
+  welcome?: { load: () => Promise<CollectiveState>; setUp: (words: WelcomeWords) => Promise<CollectiveState>; members?: (collective: Collective) => Promise<Member[]> };
 }
 
 /** null: never set, the width decides. */

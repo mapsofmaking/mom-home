@@ -9,6 +9,7 @@ import { forKind } from "../tree/kind";
 import { parseTree } from "../tree/parse";
 import { PublishError } from "../lib/publish";
 import type { Collective, CollectiveState } from "../lib/collective";
+import type { Member } from "../lib/members";
 import { mountWelcome, shortLink, type WelcomeDeps, type WelcomeHandle } from "./welcome";
 import { renderStep } from "./step";
 import { renderPage } from "./page";
@@ -141,8 +142,8 @@ describe("the welcome tile (#69)", () => {
 });
 
 describe("your members on the map (#74, design N1/N2)", () => {
-  const ingegno = { id: "ingegno", name: "Ingegno", endpoint: "https://gitlab.example/ingegno.json", onPod: false, contact: [{ type: "email", value: "hello@ingegno.example" }] };
-  const onPod = { id: "weld-done", name: "Weld Done", endpoint: "https://weld-done.pod.example/space.ttl", onPod: true, contact: [] };
+  const ingegno: Member = { id: "ingegno", name: "Ingegno", endpoint: "https://gitlab.example/ingegno.json", onPod: false, contact: [{ type: "email", value: "hello@ingegno.example" }], webId: null, standing: "invite" };
+  const onPod: Member = { id: "weld-done", name: "Weld Done", endpoint: "https://weld-done.pod.example/space.ttl", onPod: true, contact: [], webId: "https://weld-done.pod.example/profile/card#me", standing: "invite" };
 
   it("done: one row per member, its card, file or pod, how to reach it, and its own copy button", async () => {
     await open({ load: async () => DONE, members: async () => [ingegno, onPod] });
@@ -194,6 +195,32 @@ describe("your members on the map (#74, design N1/N2)", () => {
     const preview = box.querySelector("#welcome-message-box")!;
     expect(preview.textContent).toContain("home.mapsofmaking.org/?from=gitlab.example/ingegno.");
     expect(preview.textContent).not.toContain("https://");
+  });
+
+  it("a space that asked, or is a member, has no button: its row says so, and the preview is for one to invite", async () => {
+    const members = vi.fn(async (): Promise<Member[]> => [{ ...onPod, standing: "member" }, { ...onPod, id: "asker", name: "Asker", standing: "asked" }, ingegno]);
+    await open({ load: async () => DONE, members });
+    expect(members).toHaveBeenCalledWith(collective);
+    const rows = box.querySelectorAll<HTMLElement>(".wb-member");
+    expect(rows[0].querySelector(".wb-member-reach")!.textContent).toBe(ui.uiMembersIn.replace("{name}", "ZZ Net"));
+    expect(rows[1].querySelector(".wb-member-reach")!.textContent).toBe(ui.uiMembersAsked);
+    expect([...rows].map((row) => row.querySelectorAll("button").length)).toEqual([0, 0, 1]);
+    expect(box.querySelector("#welcome-message-box")!.textContent).toContain("Ingegno");
+
+    // The button copies its own row's message, wherever the row is in the list.
+    const writeText = vi.fn(async (_text: string) => {});
+    Object.assign(navigator, { clipboard: { writeText } });
+    rows[2].querySelector("button")!.click();
+    await settle();
+    expect(writeText.mock.calls[0][0]).toContain("Hello Ingegno");
+  });
+
+  it("nobody left to invite: the list, and no message to preview", async () => {
+    await open({ load: async () => DONE, members: async () => [{ ...onPod, standing: "asked" }] });
+    expect(box.querySelectorAll(".wb-member")).toHaveLength(1);
+    expect(box.querySelector("#welcome-message")).toBeNull();
+    expect(box.querySelector("[data-member-copy]")).toBeNull();
+    expect(box.querySelector("#welcome-link")).not.toBeNull();
   });
 
   it("a map that doesn't answer costs the list, never the invitation", async () => {

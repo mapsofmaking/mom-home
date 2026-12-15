@@ -1,7 +1,11 @@
 /**
  * A network's members on the map (#74): the spaces that name it with `mom:memberOf`, as the map counts them,
- * read through home's `/api/` proxy (`GET /api/network-members`, map #95). Read only: nothing is written, and a
- * member is "declared" here until the network accepts its join (membership chip, later).
+ * read through home's `/api/` proxy (`GET /api/network-members`, map #95). Read only: nothing is written.
+ *
+ * What the map lists is a claim. Where each one stands comes from two facts: whether its own account asked to
+ * join (`asked`, public, from the map) and whether the network's roster lists that account (private, read from the
+ * pod by collective.ts `readRoster`, and kept nowhere). Asked and not in the roster may be waiting or refused: home
+ * can't tell, so it never says which.
  *
  * The invitation for each one is text to copy (decided 2026-11-20: MoM sends nothing, no mailto). A member still
  * on a file also gets a link to home with `?from=<its file>`, which opens tile A filled in from it (#73).
@@ -11,6 +15,9 @@ import { PublishError } from "./publish";
 import { mapLink } from "./onmap";
 
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
+
+/** member: the roster lists its account. asked: its account asked to join, no more is known. invite: neither. */
+export type Standing = "member" | "asked" | "invite";
 
 export interface Member {
   /** The map's id: its card is `mapLink(id)`. */
@@ -22,6 +29,9 @@ export interface Member {
   onPod: boolean;
   /** How to reach it, from what the map shows on the card: email, then Matrix. */
   contact: { type: string; value: string }[];
+  /** The account of its pod, as the map read it; null for a file outside a pod, or a map that doesn't say. */
+  webId: string | null;
+  standing: Standing;
 }
 
 /** The ways to reach a member (#74: "email or matrix"): the card's other handles (socials) are not a channel. */
@@ -57,8 +67,19 @@ export async function readMembers(networkFile: string, fetchImpl: Fetch = (u, i)
       .filter((c) => REACH.includes(c.type) && c.value)
       .sort((a, b) => REACH.indexOf(a.type) - REACH.indexOf(b.type));
     const endpoint = str(m.endpoint_url);
-    return [{ id, name: str(m.name) || id, endpoint, onPod: str(m.media_type) === "text/turtle", contact }];
+    return [{ id, name: str(m.name) || id, endpoint, onPod: str(m.media_type) === "text/turtle", contact,
+      webId: str(m.webid) || null, standing: m.asked === true ? "asked" : "invite" }];
   });
+}
+
+/**
+ * The list with the roster's members marked. The roster is asked for only when a listed space has an account to
+ * look for; null (it can't be read) leaves the list as the map gave it: nobody is called a member.
+ */
+export async function markMembers(list: Member[], readRoster: () => Promise<ReadonlySet<string> | null>): Promise<Member[]> {
+  if (!list.some((m) => m.webId)) return list;
+  const roster = await readRoster();
+  return roster ? list.map((m) => (m.webId && roster.has(m.webId) ? { ...m, standing: "member" as const } : m)) : list;
 }
 
 /** The card of a member on the map. */

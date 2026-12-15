@@ -348,6 +348,34 @@ export async function readCollective(podRoot: string, fetchImpl: Fetch = signedI
   return { state: "done", configUrl, collective, link: inviteLink(configUrl), seeAlso, ours };
 }
 
+/**
+ * The WebIDs the roster lists, read now with the owner's session, or null when it can't be read (refused, no
+ * answer, not Turtle): the caller then says less, never "not a member". Listed under the collective's IRI, or
+ * the one it had before its move, `config.ttl` with the same fragment (solid-backoffice v0.6.1 `parseRoster`,
+ * `movedFrom`).
+ *
+ * The roster is private. Only this pod is asked, a redirect is not followed, no copy is kept (`send` is no-store),
+ * and the warnings say nothing it holds: a Turtle error quotes the file, so it isn't passed on.
+ */
+export async function readRoster(collective: Collective, podRoot: string, fetchImpl: Fetch = signedIn): Promise<ReadonlySet<string> | null> {
+  const root = withRoot(podRoot);
+  if (!inPod(collective.roster, root)) return null;
+  const names = [collective.group];
+  if (collective.configUrl === entryUrlsOf(root)[0]) names.push(configUrlOf(root) + new URL(collective.group).hash);
+  try {
+    const res = await send(fetchImpl, collective.roster, { headers: { Accept: "text/turtle" }, redirect: "error" });
+    if (!res.ok) {
+      console.warn(`The network's roster could not be read (${res.status}).`);
+      return null;
+    }
+    const quads = parse(await res.text(), collective.roster);
+    return new Set(names.flatMap((name) => objectsOf(quads, name, NS.foaf + "member")));
+  } catch {
+    console.warn("The network's roster could not be read.");
+    return null;
+  }
+}
+
 /** What the coordinator gives: the network's name (from space.ttl), and the invitation's words. */
 export interface SetUpInput {
   podRoot: string;

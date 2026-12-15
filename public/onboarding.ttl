@@ -308,7 +308,9 @@
   onb:uiWelcomeRosterTaken "A file called membres.ttl is already in your pod and holds something. It was left alone and isn't used: rename it in the backoffice, then press again."@en ;
   onb:uiWelcomeConfigTaken "A collective file is in your pod and this page didn't write it. It was left alone: check it in the backoffice."@en ;
   # Your members on the map (#74): the spaces that say they belong, as the map counts them: org:memberOf in the
-  # space's account profile, or the space's own file. Copy text only: MoM sends nothing. A claim is "declared" until the network accepts the space's join.
+  # space's account profile, or the space's own file. Copy text only: MoM sends nothing.
+  # A space whose account asked to join, or is in the network's roster (read from the pod), gets no message. Asked
+  # may mean waiting or refused: home can't tell, so the line doesn't say.
   onb:uiMembersTitle "{count} spaces on the map say they're part of {name}"@en ;
   onb:uiMembersTitleOne "One space on the map says it's part of {name}"@en ;
   onb:uiMembersLoading "Asking the map."@en ;
@@ -317,6 +319,8 @@
   onb:uiMembersOnPod "pod"@en ;
   onb:uiMembersOnFile "file"@en ;
   onb:uiMembersNoContact "No contact on its card: reach them as you usually do."@en ;
+  onb:uiMembersAsked "Already asked to join. The answer is given in the backoffice."@en ;
+  onb:uiMembersIn "A member of {name}."@en ;
   onb:uiMembersCopy "Copy a message to send them"@en ;
   onb:uiMembersCopied "Copied. Send it yourself."@en ;
   onb:uiMembersSee "The message you send them"@en ;
