@@ -186,5 +186,7 @@ describe("the links to the backoffice", () => {
     expect(keys("", "  ")).toEqual(["setup"]);
     expect(keys("x".repeat(200), "y".repeat(2000))).toEqual(["setup", "title", "description"]);
     expect(keys("x".repeat(201), "y".repeat(2001))).toEqual(["setup"]);
+    // Within 2000 characters, but 9 bytes of link for each: more than a server takes.
+    expect(keys("網", "網".repeat(1000))).toEqual(["setup", "title"]);
   });
 });

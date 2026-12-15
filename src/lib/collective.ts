@@ -217,6 +217,8 @@ export function inviteLink(configUrl: string): string {
 
 /** The longest title and description the backoffice takes from a link. */
 const SETUP_MAX = { title: 200, description: 2000 } as const;
+/** And the longest once encoded: 2000 letters of Cyrillic are 12 KB of link, and a server refuses a request line over 8 KB. */
+const SETUP_MAX_ENCODED = 6000;
 
 /**
  * The backoffice's set-up for this pod, its form filled in from the network's file. The link writes nothing: the
@@ -224,8 +226,10 @@ const SETUP_MAX = { title: 200, description: 2000 } as const;
  * takes, is left out: an empty field is seen, a text cut short is not.
  */
 export function setupLink(podRoot: string, title: string, description: string): string {
-  const word = (key: keyof typeof SETUP_MAX, text: string) =>
-    text && text.length <= SETUP_MAX[key] ? `&${key}=${encodeURIComponent(text)}` : "";
+  const word = (key: keyof typeof SETUP_MAX, text: string) => {
+    const encoded = encodeURIComponent(text);
+    return text && text.length <= SETUP_MAX[key] && encoded.length <= SETUP_MAX_ENCODED ? `&${key}=${encoded}` : "";
+  };
   return `${BACKOFFICE_URL}/?setup=${inQuery(withRoot(podRoot))}${word("title", title.trim())}${word("description", description.trim())}`;
 }
 
