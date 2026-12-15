@@ -42,7 +42,7 @@ import { moveSpace } from "./lib/move";
 import { loadProfile, saveProfile } from "./lib/profile";
 import { makeSpacePublic, PublishError, readSpaceAt, readSpaceFile, spaceFileUrl, spaceIsPublic, writeSpaceFile } from "./lib/publish";
 import { registerSpace, spacesInPublicIndex } from "./lib/typeindex";
-import { readCollective, readRoster, setUpCollective, type CollectiveState } from "./lib/collective";
+import { readCollective, readRoster, type CollectiveState } from "./lib/collective";
 import { markMembers, readMembers } from "./lib/members";
 import { forKind } from "./tree/kind";
 import type { Draft } from "./workbench/previews";
@@ -237,13 +237,12 @@ function renderWorkbenchView(
     moveSpace: pod ? (next) => moveSpace(spaceFileUrl(pod.root), next) : undefined,
     // Tile C on a later visit (S4, #39): the whole profile, read from the space file and saved to it in one patch.
     profileTool: pod ? { load: () => loadProfile(spaceFileUrl(pod.root), tree!.profile), save: (edit) => saveProfile(spaceFileUrl(pod.root), tree!.profile, edit) } : undefined,
-    // The welcome tile (#69): the network as a collective, read from the pod root and set up there. Only a network's
-    // tree has the tile (onb:forKind), so a space never reaches these.
+    // The welcome tile (#69): the network as a collective, read from the pod root; the backoffice sets it up. Only a
+    // network's tree has the tile (onb:forKind), so a space never reaches these.
     welcome: pod
       ? {
+          podRoot: pod.root,
           load: () => readCollective(pod.root),
-          setUp: (words) =>
-            setUpCollective({ podRoot: pod.root, webId: pod.webId, name: draft.name ?? "", slogan: words.slogan, description: words.description, spaceFile: spaceFileUrl(pod.root) }),
           // #74: the spaces the map counts as members, by the network's own file address; then who the roster lists.
           members: async (collective) => markMembers(await readMembers(spaceFileUrl(pod.root)), () => readRoster(collective, pod.root)),
         }

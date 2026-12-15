@@ -1,0 +1,20 @@
+# config.ttl: this network's entry point as a Solid collective, for the backoffice and for agents.
+# Written by Maps of Making home, from solid-backoffice @ ea20fad templates/collective/config.ttl.
+#
+# <#zz-net> is the collective's IRI and its group IRI: members write org:memberOf <config.ttl#zz-net>.
+# A collective of members only: people ask to join, you accept them in the backoffice, they read the roster.
+# Nothing is shared with it. The network's own description is in the file rdfs:seeAlso names.
+
+@prefix sc:     <https://w3id.org/solid-collective/vocab#> .
+@prefix foaf:   <http://xmlns.com/foaf/0.1/> .
+@prefix ldp:    <http://www.w3.org/ns/ldp#> .
+@prefix schema: <https://schema.org/> .
+@prefix rdfs:   <http://www.w3.org/2000/01/rdf-schema#> .
+
+<#zz-net> a sc:Collective, foaf:Group ;
+    foaf:name "ZZ Net" ;
+    schema:slogan "Join the ZZ Net network" ;
+    schema:description "A network of test workshops." ;
+    sc:roster <membres.ttl> ;
+    ldp:inbox <inbox/> ;
+    rdfs:seeAlso <space.ttl#space> .

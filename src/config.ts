@@ -26,9 +26,10 @@ export const SESSION_ID = "mom-home";
 export const DEFAULT_IDENTIFIER = "https://pod.mapsofmaking.org/";
 
 /**
- * The backoffice a network's members are invited to (#69): Maps of Making's production one. The invitation is
- * `${BACKOFFICE_URL}/?collective=<config.ttl>` (lib/collective.ts `inviteLink`), and requests to join are
- * answered there. No trailing slash.
+ * The backoffice a network is set up as a collective in, and its members are invited to (#69): Maps of Making's
+ * production one. The set-up is `${BACKOFFICE_URL}/?setup=<pod root>`, the invitation
+ * `${BACKOFFICE_URL}/?collective=<the collective's file>` (lib/collective.ts `setupLink`, `inviteLink`), and
+ * requests to join are answered there. No trailing slash.
  */
 export const BACKOFFICE_URL = "https://backoffice.mapsofmaking.org";
 

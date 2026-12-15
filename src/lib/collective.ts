@@ -1,50 +1,29 @@
 /**
- * A network becomes a Solid collective (#69, slice 1 of the networks epic): an inbox where requests to join
- * arrive, `config.ttl` that the backoffice reads (public), and the roster (only the owner reads it). Accepting
- * and refusing stay in the backoffice; home sets the collective up and shows the invitation link.
+ * A network as a Solid collective (#69), read from its pod: `collective.ttl` that the backoffice reads (public),
+ * the inbox where requests to join arrive, and the roster (private). Home only reads it. The backoffice sets a
+ * collective up, finishes one, and answers the requests (docs/decisions.md, 2026-12-15); home links to it.
  *
  * Copied, not packaged (kit ADR 004), from solid-backoffice @ ea20fad:
  * - `src/lib/collective.ts`: `parseCollectiveConfig` with `explainParseError`, `KNOWN_PREFIXES`, `isFolderPath`
  *   and the `Collective` types, unchanged (the old `hs:` namespace is still read, as there);
- * - `src/lib/newcomer.ts` `createInbox`: the inbox, then Authenticated Append, before anything names it;
- * - `src/invite.ts` `appLink`: the invitation's encoding (":" and "/" kept, the rest encoded);
- * - `templates/collective/config.ttl` and `membres.ttl`: the files' shapes.
+ * - `src/invite.ts` `appLink`: the links' encoding (":" and "/" kept, the rest encoded).
  * A fix to the copied parts lands in the backoffice first.
  *
  * Rules this file keeps, each tested in collective.test.ts:
  *
  * 1. **Done is read from the pod, never stored**, and only on proof: `collective.ttl` at the pod root (else
- *    `config.ttl`, the layout before kit ADR 006 §10, which home still writes) parses, the
- *    roster and the inbox IT NAMES exist, and a stranger can read `config.ttl` (an invitation opens before sign-in). `sc:roster` is followed, never assumed: Maakbib's hand-made file
- *    names `members.ttl`, and reads done with nothing written.
+ *    `config.ttl`, the layout before kit ADR 006 §10, which home wrote until 2026-12-15) parses, the roster and the
+ *    inbox IT NAMES exist, and a stranger can read it (an invitation opens before sign-in). `sc:roster` is
+ *    followed, never assumed.
  * 2. **Only a 404 is "missing".** A 401 (`expired`) or 403 (`no-control`) says nothing about existence
- *    (CLAUDE.md, Auth errors), and nothing is written on it. A "missing" read wrongly would start writes.
- * 3. **Nothing is overwritten.** Every new file is a PUT with `If-None-Match: *`; a 412 means "it is there:
- *    keep it". A `config.ttl` that is there and doesn't parse stops everything, and says why.
- * 4. **Home finishes only what it wrote.** A `config.ttl` is home's when its `rdfs:seeAlso` names this pod's
- *    `space.ttl`; then its own roster and inbox are the ones made (if missing), never the defaults. One home didn't
- *    write is never made public, finished or linked to: what it lacks is said. Only inside this pod: a config
- *    naming another server is refused, so the session's token never goes there.
- * 5. **Nothing is advertised before it exists** (createInbox's order): the inbox and the roster first,
- *    `config.ttl` after them, then its public Read, then the link from `space.ttl`. A run that stops halfway
- *    never leaves a public config pointing at a 404, and the next run carries on from what is there.
- * 6. **`space.ttl` gains one statement**, `rdfs:seeAlso <config.ttl#slug>` (never `owl:sameAs`, which would merge
- *    the two descriptions), in one insert-only N3 Patch with the read's ETag; skipped when it is already there.
- * 7. **No `/profile/` write** (2026-11-20): joins go to the inbox `config.ttl` names.
- *
- * ACLs go through acl.ts (hand-written Turtle, kit ADR 003), never silently narrowing or widening: a new `.acl`
- * on the inbox or the roster keeps the named agents the folder passed on (and refuses rules it can't read
- * there); the inbox adds Authenticated Append, the roster nothing more; `config.ttl`'s public Read is
- * publish.ts `makePublic`, with its stranger's read as proof.
+ *    (CLAUDE.md, Auth errors).
+ * 3. **Only this pod is asked.** A collective naming a roster or an inbox on another server is refused, so the
+ *    session's token never goes there.
  */
 import { Parser, type Quad } from "n3";
 import { BACKOFFICE_URL } from "../config";
-import { getAccess, setAccess, setAuthenticatedAccess, type AgentGrant, type Mode } from "./acl";
 import { authFetch } from "./auth";
-import { fail, iri as strictIri, readSpaceFile } from "./hours";
-import { slugify } from "./pod";
-import { aclFailure, makePublic, PublishError, send, spaceFileUrl } from "./publish";
-import { literal } from "./spacefile";
+import { PublishError, send } from "./publish";
 
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
 const signedIn: Fetch = (url, init) => authFetch(url, init);
@@ -63,7 +42,6 @@ export const NS = {
 
 const FOAF_NAME = NS.foaf + "name";
 const INBOX = NS.ldp + "inbox";
-const RDFS_SEE_ALSO = "http://www.w3.org/2000/01/rdf-schema#seeAlso";
 
 /* ── Copied from solid-backoffice @ ea20fad src/lib/collective.ts ────────────────────────────────────── */
 
@@ -227,34 +205,46 @@ function isFolderPath(value: string): boolean {
   return segments.every((seg) => /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/.test(seg) && seg !== "." && seg !== "..");
 }
 
-/* ── Home's own: reading it, setting it up ──────────────────────────────────────────────────────────── */
+/* ── Home's own: the links to the backoffice, and reading the pod ─────────────────────────────────────── */
 
-/**
- * The invitation: the backoffice, `?collective=` and the address of `config.ttl` (the document, as the
- * backoffice's `loadCollective` takes an invitation's address). Encoded as solid-backoffice @ ea20fad
- * `src/invite.ts` `appLink` does: ":" and "/" stay as they are (RFC 3986 allows them in a query), so the
- * address stays readable; what would break the link (&, #, +, ?, spaces) is encoded.
- */
+/** An address in a link to the backoffice, as its `appLink` encodes it: ":" and "/" stay (RFC 3986 allows them in a query). */
+const inQuery = (address: string) => encodeURIComponent(address).replace(/%3A/gi, ":").replace(/%2F/gi, "/");
+
+/** The invitation: the backoffice, `?collective=` and the address of the file that describes the collective. */
 export function inviteLink(configUrl: string): string {
-  return `${BACKOFFICE_URL}/?collective=${encodeURIComponent(configUrl).replace(/%3A/gi, ":").replace(/%2F/gi, "/")}`;
+  return `${BACKOFFICE_URL}/?collective=${inQuery(configUrl)}`;
 }
 
-/** What a collective needs besides `config.ttl` parsing: its roster, its inbox, and `config.ttl` readable by anyone. */
+/** The longest title and description the backoffice takes from a link. */
+const SETUP_MAX = { title: 200, description: 2000 } as const;
+/** And the longest once encoded: 2000 letters of Cyrillic are 12 KB of link, and a server refuses a request line over 8 KB. */
+const SETUP_MAX_ENCODED = 6000;
+
+/**
+ * The backoffice's set-up for this pod, its form filled in from the network's file. The link writes nothing: the
+ * person presses the form's button there. A title or description that is empty, or longer than the backoffice
+ * takes, is left out: an empty field is seen, a text cut short is not.
+ */
+export function setupLink(podRoot: string, title: string, description: string): string {
+  const word = (key: keyof typeof SETUP_MAX, text: string) => {
+    const encoded = encodeURIComponent(text);
+    return text && text.length <= SETUP_MAX[key] && encoded.length <= SETUP_MAX_ENCODED ? `&${key}=${encoded}` : "";
+  };
+  return `${BACKOFFICE_URL}/?setup=${inQuery(withRoot(podRoot))}${word("title", title.trim())}${word("description", description.trim())}`;
+}
+
+/** What a collective needs besides its file parsing: its roster, its inbox, and that file readable by anyone. */
 export type Part = "roster" | "inbox" | "public";
 
 export type CollectiveState =
   /** Neither `collective.ttl` nor `config.ttl` at the pod root (404): the network isn't a collective yet. */
-  | { state: "none"; configUrl: string }
-  /** Home's own `config.ttl` (it links back to this pod's space.ttl), something missing: a setup that stopped halfway. */
-  | { state: "incomplete"; configUrl: string; collective: Collective; missing: Part[]; seeAlso?: string[] }
-  /** A `config.ttl` home didn't write, something missing: said, never finished from here (it isn't home's to take over). */
-  | { state: "foreign"; configUrl: string; collective: Collective; missing: Part[]; seeAlso?: string[] }
+  | { state: "none" }
+  /** The file is there and something it needs is missing, whoever wrote it: said, and fixed in the backoffice. */
+  | { state: "incomplete"; configUrl: string; collective: Collective; missing: Part[] }
   /** It parses, its roster and inbox exist, and a stranger can read it: the tile is done. */
-  | { state: "done"; configUrl: string; collective: Collective; link: string; seeAlso?: string[]; ours?: boolean };
+  | { state: "done"; configUrl: string; collective: Collective; link: string };
 
 const withRoot = (podRoot: string) => (podRoot.endsWith("/") ? podRoot : podRoot + "/");
-/** Where home writes a collective it sets up. Reading looks at `entryUrlsOf`. */
-export const configUrlOf = (podRoot: string) => new URL("config.ttl", withRoot(podRoot)).href;
 /**
  * The files a collective may be described in, in the order a pod root is searched (kit ADR 006 §10, the
  * backoffice's `ENTRY_FILES`): `collective.ttl` first. Once a collective has moved, its old `config.ttl` holds
@@ -307,8 +297,8 @@ async function readableByAnyone(configUrl: string, anonFetch: Fetch): Promise<bo
 
 /**
  * What the pod says about the network as a collective, read now, signed in, from `collective.ttl` or, when there is
- * none (a 404, nothing else), `config.ttl`; then that file once more as a stranger (an invitation is opened before sign-in). Home's own config is one whose `rdfs:seeAlso` names this
- * pod's `space.ttl`. Throws a PublishError: `expired` on a 401, `no-control` on a 403 (never read as
+ * none (a 404, nothing else), `config.ttl`; then that file once more as a stranger (an invitation is opened
+ * before sign-in). Throws a PublishError: `expired` on a 401, `no-control` on a 403 (never read as
  * "missing"), `unreadable` when the file is there and can't be used (it doesn't parse, or names a roster
  * or an inbox outside this pod), `unreachable`, `refused`.
  */
@@ -322,15 +312,11 @@ export async function readCollective(podRoot: string, fetchImpl: Fetch = signedI
     found = { configUrl: url, res: answer };
     break;
   }
-  if (!found) return { state: "none", configUrl: configUrlOf(root) };
+  if (!found) return { state: "none" };
   const { configUrl, res } = found;
   let collective: Collective;
-  let seeAlso: string[];
   try {
-    const text = await res.text();
-    collective = parseCollectiveConfig(text, configUrl);
-    // Home's own, beside the copied parser: where the collective says its network's description is.
-    seeAlso = objectsOf(parse(text, configUrl), collective.group, RDFS_SEE_ALSO);
+    collective = parseCollectiveConfig(await res.text(), configUrl);
   } catch (err) {
     throw new PublishError("unreadable", (err as Error).message);
   }
@@ -343,9 +329,8 @@ export async function readCollective(podRoot: string, fetchImpl: Fetch = signedI
     readableByAnyone(configUrl, anonFetch),
   ]);
   const missing: Part[] = [...(roster ? [] : ["roster" as const]), ...(inbox ? [] : ["inbox" as const]), ...(open ? [] : ["public" as const])];
-  const ours = seeAlso.some((url) => url.split("#")[0] === spaceFileUrl(root));
-  if (missing.length) return { state: ours ? "incomplete" : "foreign", configUrl, collective, missing, seeAlso };
-  return { state: "done", configUrl, collective, link: inviteLink(configUrl), seeAlso, ours };
+  if (missing.length) return { state: "incomplete", configUrl, collective, missing };
+  return { state: "done", configUrl, collective, link: inviteLink(configUrl) };
 }
 
 /**
@@ -361,7 +346,8 @@ export async function readRoster(collective: Collective, podRoot: string, fetchI
   const root = withRoot(podRoot);
   if (!inPod(collective.roster, root)) return null;
   const names = [collective.group];
-  if (collective.configUrl === entryUrlsOf(root)[0]) names.push(configUrlOf(root) + new URL(collective.group).hash);
+  const [now, before] = entryUrlsOf(root);
+  if (collective.configUrl === now) names.push(before + new URL(collective.group).hash);
   try {
     const res = await send(fetchImpl, collective.roster, { headers: { Accept: "text/turtle" }, redirect: "error" });
     if (!res.ok) {
@@ -374,274 +360,4 @@ export async function readRoster(collective: Collective, podRoot: string, fetchI
     console.warn("The network's roster could not be read.");
     return null;
   }
-}
-
-/** What the coordinator gives: the network's name (from space.ttl), and the invitation's words. */
-export interface SetUpInput {
-  podRoot: string;
-  /** The signer, who owns the pod: the owner block of every rule written. */
-  webId: string;
-  /** `foaf:name`, from the network's file. */
-  name: string;
-  /** `schema:slogan`: the invitation's title. Empty: none. */
-  slogan: string;
-  /** `schema:description`: prefilled from the network's file, edited for the invitation. Empty: none. */
-  description: string;
-  /** The network's file, where the link back goes. */
-  spaceFile: string;
-}
-
-/** For tests: the signed-in fetch for home's own requests, and the stranger's read that proves the config public. */
-export interface SetUpDeps {
-  fetch?: Fetch;
-  anonFetch?: Fetch;
-}
-
-/**
- * A new file: PUT with `If-None-Match: *`. "made", or "there": something is already there, and is kept. A
- * container that exists answers 409 on CSS 7.3 ("Existing containers cannot be updated via PUT") before it
- * looks at If-None-Match: that is "there" too, as writeSpaceFile reads 412 and 409.
- */
-async function putNew(fetchImpl: Fetch, url: string, body: string, what: string): Promise<"made" | "there"> {
-  const container = url.endsWith("/");
-  const res = await send(fetchImpl, url, {
-    method: "PUT",
-    headers: {
-      "Content-Type": "text/turtle",
-      "If-None-Match": "*",
-      ...(container ? { Link: '<http://www.w3.org/ns/ldp#BasicContainer>; rel="type"' } : {}),
-    },
-    body,
-  });
-  if (res.status === 412 || (container && res.status === 409)) return "there";
-  if (!res.ok) fail(res, what);
-  return "made";
-}
-
-/**
- * The named agents a resource gets today from the folder above it (a second coordinator, the collective's own
- * agent): a new `.acl` replaces inheritance, so they are copied into it, as makePublic copies them. Never a
- * class (anyone, anyone signed in). Rules this app can't read there (a group, an origin) stop the write: copying
- * them is not possible, and dropping them would take access away unseen.
- */
-async function inheritedAgents(resource: string, owner: string): Promise<AgentGrant[]> {
-  const folder = await getAccess(new URL(resource.endsWith("/") ? "../" : "./", resource).href, owner);
-  if (folder.unknown.length) {
-    throw new PublishError("rules-unknown", `The folder above ${resource} passes on rules this app doesn't understand (${folder.unknown.join(", ")}): left alone.`);
-  }
-  return folder.inherits.agents;
-}
-
-/**
- * The inbox (createInbox, solid-backoffice @ ea20fad newcomer.ts:18): the container, then anyone signed in may
- * Append and only the owner (and the agents the folder already let in) reads. Rules of its own that already let
- * anyone signed in append are left as they are; rules of its own with folder-only grants (no acl:default) are
- * refused, because rewriting them would widen each one to everything in the inbox.
- */
-async function createInbox(inbox: string, owner: string, fetchImpl: Fetch): Promise<void> {
-  await putNew(fetchImpl, inbox, "", "Creating the inbox");
-  const what = "Could not set who can write to the inbox";
-  try {
-    const access = await getAccess(inbox, owner);
-    if (!access.inherited) {
-      if (access.authenticated.includes("append")) return;
-      if (access.folderOnly.length) {
-        throw new PublishError("rules-unknown", `The inbox's rules hold grants on the folder only (${access.folderOnly.join(", ")}); rewriting them would widen them: left alone.`);
-      }
-      await setAuthenticatedAccess(inbox, owner, [...new Set<Mode>([...access.authenticated, "append"])]);
-      return;
-    }
-    const agents = await inheritedAgents(inbox, owner);
-    await setAccess(inbox, owner, { agents, public: [], authenticated: ["append"] }, null);
-  } catch (err) {
-    throw aclFailure(err, what, false);
-  }
-}
-
-/** The roster as the backoffice's template has it at creation: the prefix and the comments, no members. */
-export function rosterTurtle(group: string): string {
-  const g = group.replace(/[\r\n]/g, "");
-  return `# The collective's side of the handshake (solid-kit ADR 006 §2): who its members are.
-# Written by Maps of Making home, from solid-backoffice @ ea20fad templates/collective/membres.ttl.
-#
-# Descriptive only: it grants NOTHING. Rights stay in the .acl files, one WebID at a time.
-# Only the owner reads it; accepting someone in the backoffice lets them read it too.
-#
-# Two kinds of lines, both facts the collective owns:
-# - foaf:member, under the collective's IRI from config.ttl;
-# - foaf:nick, the short name the collective uses for them. Set at acceptance, never changed once used.
-# Names and agents are NOT copied here: they are read from each profile.
-#
-# Empty at creation: the backoffice adds both lines when a request is accepted, for example:
-# <${g}> foaf:member <https://pod.example/alice/profile/card#me> .
-# <https://pod.example/alice/profile/card#me> foaf:nick "alice" .
-
-@prefix foaf: <http://xmlns.com/foaf/0.1/> .
-`;
-}
-
-/**
- * The roster, empty, then rules of its own: the owner, and the agents the folder already let in; never anyone or
- * anyone signed in. On a fresh setup a roster already there is adopted only if it holds nobody (no statement at
- * all, as a run that never finished left it); one that holds something isn't home's, and stops the setup. Rules
- * are written only when it has none of its own: a roster with rules of its own is never narrowed.
- */
-async function writeRoster(roster: string, group: string, owner: string, fresh: boolean, fetchImpl: Fetch): Promise<void> {
-  const made = await putNew(fetchImpl, roster, rosterTurtle(group), "Creating the roster");
-  if (made === "there") {
-    if (!fresh) return;
-    const res = await send(fetchImpl, roster, { headers: { Accept: "text/turtle" } });
-    if (!res.ok) throw readFailure(res, "Could not read the roster already there");
-    const text = await res.text();
-    let empty: boolean;
-    try {
-      empty = text === rosterTurtle(group) || parse(text, roster).length === 0;
-    } catch {
-      empty = false;
-    }
-    if (!empty) throw new PublishError("taken", `${roster} is already there and holds something: left alone, and not used as the roster.`);
-  }
-  const what = "Could not set who can read the roster";
-  try {
-    if (!(await getAccess(roster, owner)).inherited) return;
-    const agents = await inheritedAgents(roster, owner);
-    await setAccess(roster, owner, { agents, public: [], authenticated: [] }, null);
-  } catch (err) {
-    throw aclFailure(err, what, false);
-  }
-}
-
-/** A path relative to the config's folder when it is inside it; the whole address otherwise. */
-const near = (url: string, root: string) => (url.startsWith(root) && !url.slice(root.length).startsWith("/") ? url.slice(root.length) : url);
-
-/** `config.ttl` as home writes it: the template's shape, https://schema.org/ (the backoffice reads both). */
-export function configTurtle(c: { slug: string; name: string; slogan: string; description: string; roster: string; inbox: string; space: string; root: string }): string {
-  const ref = (url: string) => strictIri(near(url, c.root));
-  const lines = [
-    `    foaf:name ${literal(c.name.trim())}`,
-    ...(c.slogan.trim() ? [`    schema:slogan ${literal(c.slogan.trim())}`] : []),
-    ...(c.description.trim() ? [`    schema:description ${literal(c.description.trim())}`] : []),
-    `    sc:roster ${ref(c.roster)}`,
-    `    ldp:inbox ${ref(c.inbox)}`,
-    // The network's own description stays in its file; this says where it is (never owl:sameAs).
-    `    rdfs:seeAlso ${ref(c.space)}`,
-  ];
-  return `# config.ttl: this network's entry point as a Solid collective, for the backoffice and for agents.
-# Written by Maps of Making home, from solid-backoffice @ ea20fad templates/collective/config.ttl.
-#
-# <#${c.slug}> is the collective's IRI and its group IRI: members write org:memberOf <config.ttl#${c.slug}>.
-# A collective of members only: people ask to join, you accept them in the backoffice, they read the roster.
-# Nothing is shared with it. The network's own description is in the file rdfs:seeAlso names.
-
-@prefix sc:     <https://w3id.org/solid-collective/vocab#> .
-@prefix foaf:   <http://xmlns.com/foaf/0.1/> .
-@prefix ldp:    <http://www.w3.org/ns/ldp#> .
-@prefix schema: <https://schema.org/> .
-@prefix rdfs:   <http://www.w3.org/2000/01/rdf-schema#> .
-
-<#${c.slug}> a sc:Collective, foaf:Group ;
-${lines.join(" ;\n")} .
-`;
-}
-
-/** `config.ttl`, opened to anyone: the backoffice reads it before sign-in. Only ever home's own config. */
-async function openConfig(configUrl: string, owner: string, deps: Required<SetUpDeps>): Promise<void> {
-  await makePublic(configUrl, owner, {
-    accept: "text/turtle",
-    anonFetch: deps.anonFetch,
-    isTheResource: (text) => {
-      try {
-        parseCollectiveConfig(text, configUrl);
-        return true;
-      } catch {
-        return false;
-      }
-    },
-  });
-}
-
-/** `config.ttl`, written once (`If-None-Match: *`). "there": someone made one meanwhile; it is kept. */
-async function writeConfig(configUrl: string, body: string, fetchImpl: Fetch): Promise<"made" | "there"> {
-  return putNew(fetchImpl, configUrl, body, "Writing config.ttl");
-}
-
-const notOurs = (configUrl: string) =>
-  new PublishError("taken", `${configUrl} was not written by this app (it doesn't link to this pod's space.ttl): left alone.`);
-
-/** The network's file links to its collective: one insert-only N3 Patch with the read's ETag; nothing if it already does. */
-async function linkSpace(spaceFile: string, group: string, fetchImpl: Fetch): Promise<void> {
-  const read = await readSpaceFile(spaceFile, fetchImpl);
-  const has = (quads: readonly Quad[], subject: string) =>
-    quads.some((q) => q.subject.value === subject && q.predicate.value === RDFS_SEE_ALSO && q.object.value === group);
-  if (has(read.quads, read.subject)) return;
-  if (!read.etag) throw new PublishError("refused", "The pod sent no ETag, so the write can't check the file is unchanged.");
-  const body = [
-    "@prefix solid: <http://www.w3.org/ns/solid/terms#> .",
-    "_:link a solid:InsertDeletePatch ;",
-    `  solid:inserts { ${strictIri(read.subject)} ${strictIri(RDFS_SEE_ALSO)} ${strictIri(group)} . } .`,
-    "",
-  ].join("\n");
-  const res = await send(fetchImpl, spaceFile, { method: "PATCH", headers: { "Content-Type": "text/n3", "If-Match": read.etag }, body });
-  if (!res.ok) fail(res, "Linking the network's file to its collective");
-  let after;
-  try {
-    after = await readSpaceFile(spaceFile, fetchImpl);
-  } catch (err) {
-    throw new PublishError("unconfirmed", `Linked, but reading the file back failed: ${(err as Error).message}`);
-  }
-  if (!has(after.quads, after.subject)) throw new PublishError("unconfirmed", "Linked, but the file read back doesn't say it.");
-}
-
-/**
- * Sets the network up as a collective, each step skipped when it is done: the inbox with its rules, the roster
- * with its own, `config.ttl` and its public Read, then the link from the network's file. Read first: done is
- * returned as it is, with nothing written; home's own unfinished config names the parts to make; a config home
- * didn't write is never finished, opened or linked to from here. Read last: what it returns is what the pod says.
- * Throws a PublishError (expired, no-control, conflict, gone, unreadable, rules-unknown, rules-wider, not-public,
- * taken, unreachable, refused, unconfirmed, incomplete).
- */
-export async function setUpCollective(input: SetUpInput, deps: SetUpDeps = {}): Promise<CollectiveState> {
-  const d: Required<SetUpDeps> = { fetch: deps.fetch ?? signedIn, anonFetch: deps.anonFetch ?? stranger };
-  const root = withRoot(input.podRoot);
-  const before = await readCollective(root, d.fetch, d.anonFetch);
-  if (before.state === "done") {
-    // Done, and home's own run whose last step (the link back from space.ttl) failed is finished here. A config
-    // home didn't write (Maakbib's) is done as it is: nothing more is even read.
-    if (!before.ours) return before;
-    const space = await readSpaceFile(input.spaceFile, d.fetch);
-    if ((before.seeAlso ?? []).includes(space.subject)) await linkSpace(input.spaceFile, before.collective.group, d.fetch);
-    return before;
-  }
-  if (before.state === "foreign") throw notOurs(before.configUrl);
-  const fresh = before.state === "none";
-  const name = input.name.trim();
-  if (fresh && !name) throw new PublishError("incomplete", "The network's file has no name to give the collective.");
-
-  // The network's file first, read only: where config.ttl's link goes, and a file that can be patched later.
-  const space = (await readSpaceFile(input.spaceFile, d.fetch)).subject;
-  const slug = fresh ? slugify(name, "network") : "";
-  const group = fresh ? `${before.configUrl}#${slug}` : before.collective.group;
-  const roster = fresh ? new URL("membres.ttl", root).href : before.collective.roster;
-  const inbox = fresh ? new URL("inbox/", root).href : before.collective.inbox;
-  const missing: readonly Part[] = fresh ? ["inbox", "roster", "public"] : before.missing;
-
-  if (missing.includes("inbox") && !inbox.endsWith("/")) throw new PublishError("unreadable", `${before.configUrl} names an inbox that isn't a folder (${inbox}): left alone.`);
-  if (missing.includes("inbox")) await createInbox(inbox, input.webId, d.fetch);
-  if (missing.includes("roster")) await writeRoster(roster, group, input.webId, fresh, d.fetch);
-  if (fresh) {
-    const body = configTurtle({ slug, name, slogan: input.slogan, description: input.description, roster, inbox, space, root });
-    if ((await writeConfig(before.configUrl, body, d.fetch)) === "there") {
-      // Made meanwhile: opened and linked to only if it is home's own (another tab of this app).
-      const now = await readCollective(root, d.fetch, d.anonFetch);
-      if (now.state === "foreign" || (now.state === "done" && !now.ours)) throw notOurs(before.configUrl);
-    }
-  }
-  if (missing.includes("public")) await openConfig(before.configUrl, input.webId, d);
-
-  // What the pod holds now.
-  const after = await readCollective(root, d.fetch, d.anonFetch);
-  if (after.state !== "done") throw new PublishError("unconfirmed", "Set up, but reading it back doesn't show a whole collective.");
-  if (!after.ours) throw notOurs(after.configUrl);
-  await linkSpace(input.spaceFile, after.collective.group, d.fetch);
-  return after;
 }

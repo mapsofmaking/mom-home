@@ -23,7 +23,7 @@ describe("done is read from the space's file (#11)", () => {
     const collective = { configUrl, group: configUrl + "#a", name: "A", roster: "https://a.pod.example/members.ttl", inbox: "https://a.pod.example/inbox/", sharing: false as const };
     expect(await DONE_CHECKS.welcome({ ...base, space, collective: { state: "done", configUrl, collective, link: "x" } })).toBe(true);
     expect(await DONE_CHECKS.welcome({ ...base, space, collective: { state: "incomplete", configUrl, collective, missing: ["roster"] } })).toBe(false);
-    expect(await DONE_CHECKS.welcome({ ...base, space, collective: { state: "none", configUrl } })).toBe(false);
+    expect(await DONE_CHECKS.welcome({ ...base, space, collective: { state: "none" } })).toBe(false);
     expect(await DONE_CHECKS.welcome({ ...base, space, collective: null })).toBe(false);
   });
 

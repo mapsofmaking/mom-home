@@ -267,46 +267,33 @@
   onb:title "Welcome your members"@en ; onb:cue "Let members ask to join"@en ;
   onb:q 0 ; onb:r 1 ; onb:prio 3 ;
   onb:requiresAll :keep ; onb:needsPod true ;
-  # A network's own tile (2026-11-20, #69): a space's tree leaves it out (src/tree/kind.ts). The network becomes
-  # a Solid collective: an inbox for requests, config.ttl (public), its roster (only the owner reads it). Accepting
-  # and refusing stay in the backoffice; this tile ends on the invitation link.
+  # A network's own tile (2026-11-20, #69): a space's tree leaves it out (src/tree/kind.ts). The backoffice sets the
+  # network up as a Solid collective and answers the requests (2026-12-15); this tile sends there, then shows the
+  # invitation link.
   onb:forKind "network" ;
   onb:act "welcome" ;
   onb:say "One link for your members. They ask to join, you answer each one in the backoffice. Nobody is in until you say yes."@en ;
   onb:saidDone "That's your invitation. Send it to whoever belongs: their requests come to you, and you answer each one."@en ;
   onb:uiWelcomeLoading "Reading your pod."@en ;
-  onb:uiWelcomeSlogan "Title for newcomers"@en ;
-  onb:uiWelcomeSloganPlaceholder "Join the {name} network"@en ;
-  onb:uiWelcomeDescription "What joining means"@en ;
-  onb:uiWelcomeDescriptionHint "Filled in from your network's description. It goes on the invitation only: say it for the people you invite."@en ;
-  onb:uiWelcomeGo "Open it to members"@en ;
-  onb:uiWelcomeWorking "Setting it up in your pod. This takes a few seconds."@en ;
-  onb:uiWelcomeUnfinished "This started once and didn't finish. Press the button: it carries on from what is in your pod, and nothing there is written twice."@en ;
-  onb:uiWelcomeFinish "Finish it"@en ;
+  onb:uiWelcomeSetupHow "Your network is set up in the backoffice: sign in there with this same account, then come back here."@en ;
+  onb:uiWelcomeSetup "Set it up in the backoffice ↗"@en ;
+  onb:uiWelcomeCheck "Check again"@en ;
+  onb:uiWelcomeNothingNew "Nothing new in your pod yet."@en ;
   onb:uiWelcomeLinkLabel "Your invitation"@en ;
   onb:uiWelcomeCopy "Copy the link"@en ;
   onb:uiWelcomeCopied "Copied."@en ;
   onb:uiWelcomeRequests "Requests to join arrive in the backoffice ↗"@en ;
-  onb:uiWelcomeNeedsPod "This one sets up your network's pod: sign in to it, and it opens here."@en ;
-  onb:uiWelcomeNoName "Your network's file has no name yet. Give it one in the tile before this one, then press again."@en ;
-  onb:uiWelcomeExpired "Your session ended. Sign in again, then come back here: it carries on from what is in your pod."@en ;
-  onb:uiWelcomeNoAccess "Your pod says this account can't write there. Signing in again won't help: check who can edit it in the backoffice."@en ;
-  onb:uiWelcomeBroken "Your pod already has a collective file, and this page can't read it. It was left exactly as it is: fix it in the backoffice, then reload. What's wrong: {why}"@en ;
-  onb:uiWelcomeConflict "Something in your pod changed while this ran. Press again: it starts from what is there now."@en ;
-  onb:uiWelcomeRules "Who can reach part of your pod is set by rules this app doesn't understand, so they were left alone. The people who run the pod server can help."@en ;
-  onb:uiWelcomeWider "Anyone can already change your collective file, not only read it. That was left alone: check who can edit it in the backoffice."@en ;
-  onb:uiWelcomeNotPublic "Your collective file is in your pod, but reading it without signing in still fails. Press again."@en ;
-  onb:uiWelcomeUnreachable "The pod isn't answering. Press again in a moment."@en ;
-  onb:uiWelcomeRefused "Your pod said no. Press again; if it keeps saying no, the people who run the pod server can see why."@en ;
-  onb:uiWelcomeUnconfirmed "It went in, but reading it back didn't work. Press again: what is there isn't written twice."@en ;
+  onb:uiWelcomeNeedsPod "This one works from your network's pod: sign in to it, and it opens here."@en ;
+  onb:uiWelcomeExpired "Your session ended. Sign in again, then come back here."@en ;
+  onb:uiWelcomeBroken "Your pod already has a collective file, and this page can't read it. Fix it in the backoffice, then reload. What's wrong: {why}"@en ;
+  onb:uiWelcomeUnreachable "The pod isn't answering. Try again in a moment."@en ;
+  onb:uiWelcomeRefused "Your pod said no. Try again; if it keeps saying no, the people who run the pod server can see why."@en ;
   onb:uiWelcomeRetry "Try again"@en ;
   onb:uiWelcomeNoRead "Your pod says this account can't read part of it. Signing in again won't help: check who can see it in the backoffice."@en ;
-  onb:uiWelcomeNotOurs "Your pod already has a collective file that this page didn't write, so it leaves it as it is. Missing: {missing}. Change it in the backoffice, then reload."@en ;
+  onb:uiWelcomeMissing "Your pod has a collective file, but something is missing: {missing}. Fix it in the backoffice, then come back here."@en ;
   onb:uiWelcomeMissingRoster "the roster it names"@en ;
   onb:uiWelcomeMissingInbox "the inbox it names"@en ;
   onb:uiWelcomeMissingPublic "a rule letting anyone read that file, which an invitation needs"@en ;
-  onb:uiWelcomeRosterTaken "A file called membres.ttl is already in your pod and holds something. It was left alone and isn't used: rename it in the backoffice, then press again."@en ;
-  onb:uiWelcomeConfigTaken "A collective file is in your pod and this page didn't write it. It was left alone: check it in the backoffice."@en ;
   # Your members on the map (#74): the spaces that say they belong, as the map counts them: org:memberOf in the
   # space's account profile, or the space's own file. Copy text only: MoM sends nothing.
   # A space whose account asked to join, or is in the network's roster (read from the pod), gets no message. Asked
