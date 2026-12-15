@@ -6,6 +6,13 @@ itself is tracked in issues and on the `mapsofmaking` org project; older story f
 
 Kit-level decisions (Solid, ACLs, sign-in) are ADRs in the kit repo; this file only records home's own.
 
+## 2026-12-15
+
+- **A collective is read from `collective.ttl` first, then `config.ttl`** (kit ADR 006 §10, the backoffice's
+  `ENTRY_FILES`). Maakbib's collective moved: its `config.ttl` is now a note with no collective in it, and the
+  welcome tile took that for a file it can't read. Only a 404 on `collective.ttl` goes on to `config.ttl`. Home
+  still sets a new network up in the layout before (`config.ttl`, `membres.ttl`): changing that is its own decision.
+
 ## 2026-11-20
 
 - **After the first live run of the import (Nicolas):** a place outside any country (Mother Sands, at sea) has

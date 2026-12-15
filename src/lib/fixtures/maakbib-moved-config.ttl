@@ -1,0 +1,4 @@
+# This collective moved: its description is collective.ttl (solid-kit ADR 006 §10).
+@prefix owl: <http://www.w3.org/2002/07/owl#>.
+
+<#maakbib> owl:sameAs <collective.ttl#maakbib>.

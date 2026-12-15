@@ -6,7 +6,7 @@
  * kept: not set up, a short form (the invitation's title, and what joining means, prefilled from the network's
  * file) and one button; a setup that stopped halfway, one button that carries on; done, the link, a Copy
  * button, and where requests arrive. A pod that can't be read, or a session that ended, says so and offers no
- * button that writes: only a 404 on `config.ttl` makes the form appear.
+ * button that writes: only a pod with no collective file (a 404) makes the form appear.
  *
  * One voice (Bernard's line), one form, no pop-up. The box is the page's: it outlives a redraw (tool.ts's
  * pattern), so what is typed stays. Its words are the tree's (`onb:uiWelcome*` on `:welcome`).
@@ -75,6 +75,9 @@ interface State {
   members: { status: "idle" | "loading" | "read" | "failed"; list: Member[]; copied: string | null };
 }
 
+/** An error about the file a collective is described in, whichever layout it has (lib/collective.ts). */
+const ENTRY_FILE = /(?:collective|config)\.ttl/;
+
 /** A failure in the tree's words. `reading`: it came from reading the pod, not from writing to it. */
 export function welcomeFailure(err: unknown, ui: ReturnType<typeof welcomeWords>, reading: boolean): { message: string; retry: State["retry"] } {
   const e = err instanceof PublishError ? err : new PublishError("refused", String(err));
@@ -82,11 +85,11 @@ export function welcomeFailure(err: unknown, ui: ReturnType<typeof welcomeWords>
     case "expired": return { message: ui("uiWelcomeExpired"), retry: "none" };
     // 403: this account may not; signing in again won't change it (unlike a 401).
     case "no-control": return { message: ui(reading ? "uiWelcomeNoRead" : "uiWelcomeNoAccess"), retry: "none" };
-    case "taken": return { message: ui(/config\.ttl/.test(e.message) ? "uiWelcomeConfigTaken" : "uiWelcomeRosterTaken"), retry: "none" };
+    case "taken": return { message: ui(ENTRY_FILE.test(e.message) ? "uiWelcomeConfigTaken" : "uiWelcomeRosterTaken"), retry: "none" };
     case "incomplete": return { message: ui("uiWelcomeNoName"), retry: "none" };
-    // A config.ttl that can't be used is the owner's to fix, never this page's to rewrite.
+    // A collective file that can't be used is the owner's to fix, never this page's to rewrite.
     case "unreadable":
-      return reading || /config\.ttl/.test(e.message)
+      return reading || ENTRY_FILE.test(e.message)
         ? { message: ui("uiWelcomeBroken", { why: e.message }), retry: "none" }
         : { message: ui("uiWelcomeRefused"), retry: "setup" };
     case "conflict": return { message: ui("uiWelcomeConflict"), retry: "setup" };

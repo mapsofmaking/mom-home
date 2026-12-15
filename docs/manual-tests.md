@@ -352,12 +352,12 @@ signed in as `zz-net`, accept the request.
 
 **(b) Maakbib, made by hand: done, nothing written.**
 
-**Do:** sign in to home as Maakbib's account (its `config.ttl` names `members.ttl`, not `membres.ttl`). Open
-the welcome tile.
+**Do:** sign in to home as Maakbib's account (its collective moved to `collective.ttl`, whose roster is
+`collective/members.ttl`; `config.ttl` is only a note saying so). Open the welcome tile.
 
-**Expect:** the tile is done and shows Maakbib's invitation link. The tile's requests are GET and HEAD only
-(`config.ttl`, `members.ttl`, `inbox/`): **no PUT and no PATCH** to `config.ttl`, `members.ttl`, `membres.ttl`,
-`inbox/`, `space.ttl` or any `.acl`, and `space.ttl` is not even read by the tile. One write is expected, once,
+**Expect:** the tile is done and shows Maakbib's invitation link, ending in `/collective.ttl`. The tile's requests
+are GET and HEAD only (`collective.ttl`, `collective/members.ttl`, `inbox/`): **no PUT and no PATCH** to
+`collective.ttl`, `config.ttl`, `collective/members.ttl`, `members.ttl`, `membres.ttl`, `inbox/`, `space.ttl` or any `.acl`, and `space.ttl` is not even read by the tile. One write is expected, once,
 and is not the tile's: the sign-in brings home's section of `settings/README.md` up to date, because the
 footprint list grew with this slice (and, if the space isn't in the public Type Index yet, it is listed there).
 

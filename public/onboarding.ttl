@@ -291,7 +291,7 @@
   onb:uiWelcomeNoName "Your network's file has no name yet. Give it one in the tile before this one, then press again."@en ;
   onb:uiWelcomeExpired "Your session ended. Sign in again, then come back here: it carries on from what is in your pod."@en ;
   onb:uiWelcomeNoAccess "Your pod says this account can't write there. Signing in again won't help: check who can edit it in the backoffice."@en ;
-  onb:uiWelcomeBroken "Your pod already has a collective file, config.ttl, and this page can't read it. It was left exactly as it is: fix it in the backoffice, then reload. What's wrong: {why}"@en ;
+  onb:uiWelcomeBroken "Your pod already has a collective file, and this page can't read it. It was left exactly as it is: fix it in the backoffice, then reload. What's wrong: {why}"@en ;
   onb:uiWelcomeConflict "Something in your pod changed while this ran. Press again: it starts from what is there now."@en ;
   onb:uiWelcomeRules "Who can reach part of your pod is set by rules this app doesn't understand, so they were left alone. The people who run the pod server can help."@en ;
   onb:uiWelcomeWider "Anyone can already change your collective file, not only read it. That was left alone: check who can edit it in the backoffice."@en ;
@@ -301,18 +301,18 @@
   onb:uiWelcomeUnconfirmed "It went in, but reading it back didn't work. Press again: what is there isn't written twice."@en ;
   onb:uiWelcomeRetry "Try again"@en ;
   onb:uiWelcomeNoRead "Your pod says this account can't read part of it. Signing in again won't help: check who can see it in the backoffice."@en ;
-  onb:uiWelcomeNotOurs "Your pod already has a collective file, config.ttl, that this page didn't write, so it leaves it as it is. Missing: {missing}. Change it in the backoffice, then reload."@en ;
+  onb:uiWelcomeNotOurs "Your pod already has a collective file that this page didn't write, so it leaves it as it is. Missing: {missing}. Change it in the backoffice, then reload."@en ;
   onb:uiWelcomeMissingRoster "the roster it names"@en ;
   onb:uiWelcomeMissingInbox "the inbox it names"@en ;
-  onb:uiWelcomeMissingPublic "a rule letting anyone read config.ttl, which an invitation needs"@en ;
+  onb:uiWelcomeMissingPublic "a rule letting anyone read that file, which an invitation needs"@en ;
   onb:uiWelcomeRosterTaken "A file called membres.ttl is already in your pod and holds something. It was left alone and isn't used: rename it in the backoffice, then press again."@en ;
-  onb:uiWelcomeConfigTaken "A collective file, config.ttl, is in your pod and this page didn't write it. It was left alone: check it in the backoffice."@en ;
-  # Your members on the map (#74): the spaces that name the network in their file (mom:memberOf), as the map counts
-  # them. Copy text only: MoM sends nothing. A claim is "declared" until the network accepts the space's join.
+  onb:uiWelcomeConfigTaken "A collective file is in your pod and this page didn't write it. It was left alone: check it in the backoffice."@en ;
+  # Your members on the map (#74): the spaces that say they belong, as the map counts them: org:memberOf in the
+  # space's account profile, or the space's own file. Copy text only: MoM sends nothing. A claim is "declared" until the network accepts the space's join.
   onb:uiMembersTitle "{count} spaces on the map say they're part of {name}"@en ;
   onb:uiMembersTitleOne "One space on the map says it's part of {name}"@en ;
   onb:uiMembersLoading "Asking the map."@en ;
-  onb:uiMembersNone "No space on the map names {name} in its file yet. Your invitation above is how they join."@en ;
+  onb:uiMembersNone "No space on the map says it's part of {name} yet. Your invitation above is how they join."@en ;
   onb:uiMembersFailed "The map didn't answer, so this list can't be shown now. Your invitation link above still works."@en ;
   onb:uiMembersOnPod "pod"@en ;
   onb:uiMembersOnFile "file"@en ;
@@ -336,7 +336,7 @@ Your space is on the map from a file. To claim your spot and keep it up to date 
 {claim}
 
 We'll answer your request."""@en ;
-  onb:doneWhen """ASK { ?c a sc:Collective ; sc:roster ?roster ; ldp:inbox ?inbox }  # in config.ttl at the pod root; the roster and the inbox it names exist (followed, never assumed: Maakbib's roster is members.ttl)""" .
+  onb:doneWhen """ASK { ?c a sc:Collective ; sc:roster ?roster ; ldp:inbox ?inbox }  # in collective.ttl at the pod root, or config.ttl (the layout before); the roster and the inbox it names exist (followed, never assumed: Maakbib's roster is collective/members.ttl)""" .
 
 :change a onb:Tile ;
   onb:icon "pencil" ;
@@ -508,7 +508,7 @@ We'll answer your request."""@en ;
   onb:act "network" ; onb:preview "network" ; onb:unlocksWord :handshake ;
   onb:say "Name your network. I carry the request. They answer, not me."@en ;
   onb:saidDone "Request's in their inbox. Dashed until they say yes. Solid after. Either of you can end it, any day, without asking."@en ;
-  onb:doneWhen """ASK { ?space org:memberOf ?network }""" .
+  onb:doneWhen """ASK { ?account org:memberOf ?network }  # in the profile of the space's own account, never on ?space: the one place a membership is declared (kit ADR 006 §2)""" .
 
 :event a onb:Tile ;
   onb:icon "calendar" ;
