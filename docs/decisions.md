@@ -6,17 +6,19 @@ itself is tracked in issues and on the `mapsofmaking` org project; older story f
 
 Kit-level decisions (Solid, ACLs, sign-in) are ADRs in the kit repo; this file only records home's own.
 
+## 2026-12-16
+
+- **Setting a network up as a collective is a service, not a button** (Nicolas; amends the entry of 2026-12-15
+  below). We do it with the network, in the backoffice or through an agent, and hand it over. With no collective in
+  the pod, or one with something missing, the welcome tile says so in one sentence, with nothing to press. The
+  `?setup=` link to the backoffice was built and taken out before it was released: it covered a path nobody needs now.
+
 ## 2026-12-15
 
 - **The backoffice sets a network up as a collective; home no longer does** (Nicolas; supersedes "Welcome your
   members" from home, 2026-11-20, #69). Home wrote the layout before (`config.ttl`, `membres.ttl`); the backoffice
   writes the current one (`collective.ttl`, `collective/members.ttl`, kit ADR 006 §10), and one writer is enough.
-  With no collective in the pod, the welcome tile links to `<backoffice>/?setup=<pod root>&title=…&description=…`,
-  the name and description from the network's file.
-  The link only fills in the backoffice's form; a text longer than it takes (200 and 2000 characters) is left out,
-  not cut. Back in home's tab, the tile reads the pod again and shows the invitation once it is there. A collective
-  file with something missing is said and fixed in the backoffice, whoever wrote it. Home only reads the collective
-  now; networks it set up before keep working from `config.ttl`, with nothing to move.
+  Home only reads the collective now; networks it set up before keep working from `config.ttl`, with nothing to move.
 
 - **A collective is read from `collective.ttl` first, then `config.ttl`** (kit ADR 006 §10, the backoffice's
   `ENTRY_FILES`). Maakbib's collective moved: its `config.ttl` is now a note with no collective in it, and the
