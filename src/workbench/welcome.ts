@@ -1,27 +1,25 @@
 /**
  * "Welcome your members" (#69), a network's own tile: the network as a Solid collective, ending on the invitation
- * link. The backoffice sets the collective up and answers the requests (docs/decisions.md, 2026-12-15); this tile
- * only reads the pod.
+ * link. We set the collective up with the network, in the backoffice, where requests are answered too
+ * (docs/decisions.md, 2026-12-16); this tile only reads the pod.
  *
  * The state is read from the pod every time the tile is mounted (lib/collective.ts `readCollective`), never
- * kept: not set up, one link to the backoffice's set-up, filled in from the network's file; something missing,
- * what it is and that the backoffice fixes it; done, the invitation, a Copy button, and where requests arrive. A pod
- * that can't be read, or a session that ended, says so. Not done yet, the pod is read again when the person comes
- * back to the tab or the tile, or presses "Check again".
+ * kept: not set up, or something missing, it says who does that; done, the invitation, a Copy button, and where
+ * requests arrive. A pod that can't be read, or a session that ended, says so.
  *
  * One voice (Bernard's line), no pop-up. The box is the page's: it outlives a redraw (tool.ts's pattern). Its
  * words are the tree's (`onb:uiWelcome*` on `:welcome`).
  */
 import type { Tile } from "../tree/parse";
 import { BACKOFFICE_URL } from "../config";
-import { setupLink, type Collective, type CollectiveState } from "../lib/collective";
+import type { Collective, CollectiveState } from "../lib/collective";
 import { PublishError } from "../lib/publish";
 import { claimLink, memberCard, type Member } from "../lib/members";
 import { bernard, esc } from "./html";
 import { tileUi } from "./tilewords";
 
 export const WELCOME_UI_KEYS = [
-  "uiWelcomeLoading", "uiWelcomeSetupHow", "uiWelcomeSetup", "uiWelcomeCheck", "uiWelcomeNothingNew", "uiWelcomeLinkLabel",
+  "uiWelcomeLoading", "uiWelcomeByUs", "uiWelcomeLinkLabel",
   "uiWelcomeCopy", "uiWelcomeCopied", "uiWelcomeRequests", "uiWelcomeNeedsPod", "uiWelcomeExpired", "uiWelcomeBroken",
   "uiWelcomeUnreachable", "uiWelcomeRefused", "uiWelcomeRetry", "uiWelcomeNoRead", "uiWelcomeMissing", "uiWelcomeMissingRoster",
   "uiWelcomeMissingInbox", "uiWelcomeMissingPublic",
@@ -33,10 +31,8 @@ export const welcomeWords = (tile: Pick<Tile, "ui"> | undefined) => tileUi<Welco
 
 export interface WelcomeDeps {
   tile: Tile;
-  /** The network's pod, and its name and description from its file: what the link to the backoffice carries. */
-  podRoot: string;
+  /** The network's name, for the members' messages. */
   name: string;
-  description: string;
   load: () => Promise<CollectiveState>;
   /** The spaces the map counts as the network's members (#74), and where each stands, read once the tile is done. Absent: no list. */
   members?: (collective: Collective) => Promise<Member[]>;
@@ -45,8 +41,6 @@ export interface WelcomeDeps {
 }
 
 export interface WelcomeHandle {
-  /** The tile is on screen again: the pod is read again, quietly, unless it is done. */
-  recheck(): void;
   destroy(): void;
 }
 
@@ -58,8 +52,6 @@ interface State {
   message: string;
   /** A failed read that reading again may fix. */
   retry: boolean;
-  /** Not set up: the backoffice's set-up for this pod. */
-  setup: string;
   /** Done: the invitation. */
   link: string;
   copied: boolean;
@@ -178,22 +170,9 @@ export function renderWelcome(tile: Tile, s: State, name: string): string {
       <section class="wb-welcome-members" id="welcome-members">${renderMembers(tile, s, name)}</section>`;
   }
 
-  const check = `<button type="button" class="btn" id="welcome-check">${esc(ui("uiWelcomeCheck"))}</button>`;
-  // What a later read says: last, so a line that appears there moves nothing above it.
-  const note = `<p class="wb-aside" id="welcome-note" role="status"></p>`;
-  if (s.status === "none") {
-    return `${head}${bernard(tile.lines.say)}
-      <div class="wb-form">
-        <p class="wb-aside">${esc(ui("uiWelcomeSetupHow"))}</p>
-        <div class="wb-form-actions">
-          <a class="btn btn-primary wb-cta" id="welcome-setup" href="${esc(s.setup)}" target="_blank" rel="noopener">${esc(ui("uiWelcomeSetup"))}</a>
-          ${check}
-        </div>
-        ${note}
-      </div>`;
-  }
+  // Not a collective yet: we set it up with the network (2026-12-16), so there is nothing to press here.
+  if (s.status === "none") return head + bernard(tile.lines.say) + status(ui("uiWelcomeByUs"));
   const said = head + bernard(tile.lines.say) + status(s.message, true);
-  if (s.status === "incomplete") return `${said}<div class="wb-form"><div class="wb-out">${check}</div>${note}</div>`;
   return s.retry ? `${said}<div class="wb-out"><button type="button" class="btn" id="welcome-retry">${esc(ui("uiWelcomeRetry"))}</button></div>` : said;
 }
 
@@ -201,7 +180,7 @@ export function renderWelcome(tile: Tile, s: State, name: string): string {
 export function mountWelcome(box: HTMLElement, deps: WelcomeDeps): WelcomeHandle {
   const ui = welcomeWords(deps.tile);
   const life = new AbortController();
-  const s: State = { status: "loading", message: "", retry: false, setup: setupLink(deps.podRoot, deps.name, deps.description), link: "", copied: false,
+  const s: State = { status: "loading", message: "", retry: false, link: "", copied: false,
     members: { status: "idle", list: [], copied: null } };
 
   /**
@@ -215,20 +194,14 @@ export function mountWelcome(box: HTMLElement, deps: WelcomeDeps): WelcomeHandle
     if (had) (box.querySelector<HTMLElement>("#welcome-status") ?? box.querySelector<HTMLElement>(".wb-step-title"))?.focus();
   };
 
-  /** The pod's answer, drawn only if it says something else than the screen does; false: nothing new. */
-  const show = (read: CollectiveState): boolean => {
+  const show = (read: CollectiveState) => {
     const part = { roster: ui("uiWelcomeMissingRoster"), inbox: ui("uiWelcomeMissingInbox"), public: ui("uiWelcomeMissingPublic") };
     const message = read.state === "incomplete" ? ui("uiWelcomeMissing", { missing: read.missing.map((m) => part[m]).join("; ") }) : "";
-    if (read.state === s.status && message === s.message) return false;
     Object.assign(s, { status: read.state, message });
-    if (read.state !== "done") {
-      paint();
-      return true;
-    }
+    if (read.state !== "done") return paint();
     s.link = read.link;
     paint(deps.onDone);
     void readMembers(read.collective);
-    return true;
   };
 
   /** Once, when done: only the members' part is drawn again, so the link and its focus stay. */
@@ -265,51 +238,10 @@ export function mountWelcome(box: HTMLElement, deps: WelcomeDeps): WelcomeHandle
     }
   };
 
-  const note = (text: string, error = false) => {
-    const line = box.querySelector<HTMLElement>("#welcome-note");
-    if (!line) return;
-    line.className = error ? "hint is-error" : "wb-aside";
-    line.textContent = text;
-  };
-
-  let checking = false;
-  let asked = false;
-  /**
-   * Reads the pod again while it isn't done, one read at a time. Quiet: the screen changes only if the pod says
-   * something new. Nothing new is said only to someone who pressed; a read that failed is said, and the screen stays.
-   */
-  const recheck = async (pressed = false) => {
-    if ((s.status !== "none" && s.status !== "incomplete") || !box.isConnected) return;
-    if (pressed) {
-      asked = true;
-      note(ui("uiWelcomeLoading"));
-    }
-    if (checking) return;
-    checking = true;
-    try {
-      const found = await deps.load();
-      // Another tile is open by now: drawing would redraw that one. This one is read again when it is opened.
-      if (life.signal.aborted || !box.isConnected) return;
-      if (!show(found)) note(asked ? ui("uiWelcomeNothingNew") : "");
-    } catch (err) {
-      if (life.signal.aborted) return;
-      console.warn("The collective could not be read again:", err);
-      note(welcomeFailure(err, ui).message, true);
-    } finally {
-      checking = false;
-      asked = false;
-    }
-  };
-
-  // Back from the backoffice's tab.
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") void recheck();
-  }, { signal: life.signal });
   box.addEventListener("click", (event) => {
     const target = (event.target as Element).closest<HTMLElement>("button");
     if (!target) return;
-    if (target.id === "welcome-check") void recheck(true);
-    else if (target.id === "welcome-retry") void read();
+    if (target.id === "welcome-retry") void read();
     else if (target.dataset.memberCopy !== undefined) {
       const member = s.members.list[Number(target.dataset.memberCopy)];
       if (!member) return;
@@ -341,5 +273,5 @@ export function mountWelcome(box: HTMLElement, deps: WelcomeDeps): WelcomeHandle
   }, { signal: life.signal });
 
   void read();
-  return { recheck: () => void recheck(), destroy: () => life.abort() };
+  return { destroy: () => life.abort() };
 }

@@ -267,18 +267,15 @@
   onb:title "Welcome your members"@en ; onb:cue "Let members ask to join"@en ;
   onb:q 0 ; onb:r 1 ; onb:prio 3 ;
   onb:requiresAll :keep ; onb:needsPod true ;
-  # A network's own tile (2026-11-20, #69): a space's tree leaves it out (src/tree/kind.ts). The backoffice sets the
-  # network up as a Solid collective and answers the requests (2026-12-15); this tile sends there, then shows the
+  # A network's own tile (2026-11-20, #69): a space's tree leaves it out (src/tree/kind.ts). We set the network up
+  # as a Solid collective with its coordinator (2026-12-16), in the backoffice; this tile says so, then shows the
   # invitation link.
   onb:forKind "network" ;
   onb:act "welcome" ;
   onb:say "One link for your members. They ask to join, you answer each one in the backoffice. Nobody is in until you say yes."@en ;
   onb:saidDone "That's your invitation. Send it to whoever belongs: their requests come to you, and you answer each one."@en ;
   onb:uiWelcomeLoading "Reading your pod."@en ;
-  onb:uiWelcomeSetupHow "Your network is set up in the backoffice: sign in there with this same account, then come back here."@en ;
-  onb:uiWelcomeSetup "Set it up in the backoffice ↗"@en ;
-  onb:uiWelcomeCheck "Check again"@en ;
-  onb:uiWelcomeNothingNew "Nothing new in your pod yet."@en ;
+  onb:uiWelcomeByUs "We set this up with you: ask the Maps of Making team. Your invitation link shows here once it's ready."@en ;
   onb:uiWelcomeLinkLabel "Your invitation"@en ;
   onb:uiWelcomeCopy "Copy the link"@en ;
   onb:uiWelcomeCopied "Copied."@en ;
@@ -290,7 +287,7 @@
   onb:uiWelcomeRefused "Your pod said no. Try again; if it keeps saying no, the people who run the pod server can see why."@en ;
   onb:uiWelcomeRetry "Try again"@en ;
   onb:uiWelcomeNoRead "Your pod says this account can't read part of it. Signing in again won't help: check who can see it in the backoffice."@en ;
-  onb:uiWelcomeMissing "Your pod has a collective file, but something is missing: {missing}. Fix it in the backoffice, then come back here."@en ;
+  onb:uiWelcomeMissing "Your pod has a collective file, but something is missing: {missing}. Ask the Maps of Making team to finish it with you."@en ;
   onb:uiWelcomeMissingRoster "the roster it names"@en ;
   onb:uiWelcomeMissingInbox "the inbox it names"@en ;
   onb:uiWelcomeMissingPublic "a rule letting anyone read that file, which an invitation needs"@en ;

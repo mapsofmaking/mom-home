@@ -1,6 +1,6 @@
 /**
- * The welcome tile's panel (#69): what the pod says decides what shows. Not set up, it links to the backoffice,
- * which does it, and reads the pod again when the person comes back. Nothing here writes.
+ * The welcome tile's panel (#69): what the pod says decides what shows. Not set up, it says who does that.
+ * Nothing here writes.
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -24,7 +24,6 @@ const collective: Collective = { configUrl: CONFIG, group: CONFIG + "#zz-net", n
 const LINK = "https://backoffice.mapsofmaking.org/?collective=" + CONFIG;
 const DONE: CollectiveState = { state: "done", configUrl: CONFIG, collective, link: LINK };
 const NONE: CollectiveState = { state: "none" };
-const SETUP = "https://backoffice.mapsofmaking.org/?setup=" + ROOT + "&title=ZZ%20Net&description=A%20network%20of%20test%20workshops.";
 
 let box: HTMLElement;
 let handle: WelcomeHandle | null = null;
@@ -34,42 +33,27 @@ beforeEach(() => {
 });
 afterEach(() => {
   handle?.destroy();
-  Reflect.deleteProperty(document, "visibilityState");
 });
 
 const settle = async () => {
   for (let i = 0; i < 4; i++) await new Promise((r) => setTimeout(r, 0));
 };
 const open = async (extra: Partial<WelcomeDeps>) => {
-  const deps: WelcomeDeps = { tile, name: "ZZ Net", description: "A network of test workshops.", podRoot: ROOT, load: async () => NONE, ...extra };
+  const deps: WelcomeDeps = { tile, name: "ZZ Net", load: async () => NONE, ...extra };
   handle = mountWelcome(box, deps);
   await settle();
   return deps;
 };
 const text = () => box.textContent!.replace(/\s+/g, " ");
-/** The person leaves for another tab, or comes back to this one. */
-const tab = (state: "hidden" | "visible") => {
-  Object.defineProperty(document, "visibilityState", { configurable: true, get: () => state });
-  document.dispatchEvent(new Event("visibilitychange"));
-};
-/** An answer the test gives when it wants to. */
-const later = () => {
-  let give!: (read: CollectiveState) => void;
-  const answer = new Promise<CollectiveState>((resolve) => (give = resolve));
-  return { answer, give };
-};
 
 describe("the welcome tile (#69)", () => {
-  it("not set up: one link to the backoffice's set-up, filled in from the network's file, and no form", async () => {
-    await open({});
-    const link = box.querySelector<HTMLAnchorElement>("#welcome-setup")!;
-    expect(link.getAttribute("href")).toBe(SETUP);
-    expect(link.target).toBe("_blank");
-    expect(link.rel).toBe("noopener");
-    expect(box.querySelectorAll(".btn-primary")).toHaveLength(1);
+  it("not set up: one sentence says who does it, with nothing to press or fill in", async () => {
+    const onDone = vi.fn();
+    await open({ onDone });
+    expect(box.querySelector("#welcome-status")!.textContent).toBe(ui.uiWelcomeByUs);
     expect(box.querySelectorAll(".bernard-voice")).toHaveLength(1);
-    expect(text()).toContain(ui.uiWelcomeSetupHow);
-    expect(box.querySelector("form, input, textarea")).toBeNull();
+    expect(box.querySelector("button, a, form, input, textarea")).toBeNull();
+    expect(onDone).not.toHaveBeenCalled();
   });
 
   it("done on the pod: the link at once, the copy button, and where requests arrive", async () => {
@@ -79,31 +63,23 @@ describe("the welcome tile (#69)", () => {
     expect(box.querySelector<HTMLElement>("#welcome-copy")!.dataset.copy).toBe(LINK);
     expect(box.querySelector<HTMLAnchorElement>("#welcome-backoffice")!.href).toBe("https://backoffice.mapsofmaking.org/");
     expect(text()).toContain(ui.uiWelcomeRequests);
-    expect(box.querySelector("#welcome-setup")).toBeNull();
     expect(onDone).toHaveBeenCalledTimes(1);
   });
 
   it("a session refused, or a collective file that can't be read: said, with nothing to press", async () => {
     for (const err of [new PublishError("expired", "401", 401), new PublishError("unreadable", "config.ttl is not valid Turtle: Undefined prefix")]) {
       await open({ load: async () => { throw err; } });
-      expect(box.querySelector("button, #welcome-setup")).toBeNull();
+      expect(box.querySelector("button")).toBeNull();
       handle!.destroy();
     }
     expect(text()).toContain("Undefined prefix");
   });
 
-  it("a collective file with something missing: what it is, and only a button that reads again", async () => {
-    const load = vi.fn(async (): Promise<CollectiveState> => ({ state: "incomplete", configUrl: CONFIG, collective, missing: ["public", "roster"] }));
-    await open({ load });
-    expect([...box.querySelectorAll("button")].map((b) => b.id)).toEqual(["welcome-check"]);
-    expect(box.querySelector("#welcome-setup")).toBeNull();
+  it("a collective file with something missing: what it is, and nothing to press", async () => {
+    await open({ load: async () => ({ state: "incomplete", configUrl: CONFIG, collective, missing: ["public", "roster"] }) });
+    expect(box.querySelector("button")).toBeNull();
     expect(text()).toContain(ui.uiWelcomeMissingPublic);
     expect(text()).toContain(ui.uiWelcomeMissingRoster);
-    // Read while the backoffice was still writing: the next look finds it whole.
-    load.mockResolvedValue(DONE);
-    tab("visible");
-    await settle();
-    expect(box.querySelector("#welcome-link")).not.toBeNull();
   });
 
   it("a 403 (this account may not read it) is said in the tile, with nothing to press", async () => {
@@ -112,10 +88,9 @@ describe("the welcome tile (#69)", () => {
     expect(box.querySelector("button")).toBeNull();
   });
 
-  it("a pod that didn't answer: read again, never the set-up", async () => {
+  it("a pod that didn't answer: read again", async () => {
     let calls = 0;
     await open({ load: async () => { if (calls++ === 0) throw new PublishError("unreachable", "no answer"); return DONE; } });
-    expect(box.querySelector("#welcome-setup")).toBeNull();
     box.querySelector<HTMLElement>("#welcome-retry")!.click();
     await settle();
     expect(box.querySelector("#welcome-link")).not.toBeNull();
@@ -131,93 +106,17 @@ describe("the welcome tile (#69)", () => {
   });
 });
 
-describe("coming back from the backoffice", () => {
-  it("the tab is visible again and it is done: the invitation, said once, and the keyboard stays in the tile", async () => {
-    const onDone = vi.fn();
-    const load = vi.fn(async (): Promise<CollectiveState> => NONE);
-    await open({ load, onDone });
-    box.querySelector<HTMLElement>("#welcome-setup")!.focus();
-    tab("hidden");
-    await settle();
-    expect(load).toHaveBeenCalledTimes(1);
-    load.mockResolvedValue(DONE);
-    tab("visible");
-    await settle();
-    expect(load).toHaveBeenCalledTimes(2);
-    expect(box.querySelector<HTMLAnchorElement>("#welcome-link")!.href).toBe(LINK);
-    expect(document.activeElement).toBe(box.querySelector(".wb-step-title"));
-    expect(onDone).toHaveBeenCalledTimes(1);
-    // Done is done: not read again.
-    tab("visible");
-    await settle();
-    expect(load).toHaveBeenCalledTimes(2);
-  });
-
-  it("nothing new: the screen and the focus are left alone, and only a press is answered", async () => {
-    await open({});
-    const link = box.querySelector<HTMLElement>("#welcome-setup")!;
-    link.focus();
-    tab("visible");
-    await settle();
-    expect(box.querySelector("#welcome-setup")).toBe(link);
-    expect(document.activeElement).toBe(link);
-    expect(box.querySelector("#welcome-note")!.textContent).toBe("");
-    box.querySelector<HTMLElement>("#welcome-check")!.click();
-    expect(box.querySelector("#welcome-note")!.textContent).toBe(ui.uiWelcomeLoading);
-    await settle();
-    expect(box.querySelector("#welcome-setup")).toBe(link);
-    expect(box.querySelector("#welcome-note")!.textContent).toBe(ui.uiWelcomeNothingNew);
-  });
-
-  it("a read that fails keeps the link and says so; the next one that works clears it", async () => {
-    const load = vi.fn(async (): Promise<CollectiveState> => NONE);
-    await open({ load });
-    const link = box.querySelector("#welcome-setup");
-    load.mockRejectedValueOnce(new PublishError("unreachable", "no answer"));
-    tab("visible");
-    await settle();
-    expect(box.querySelector("#welcome-setup")).toBe(link);
-    expect(box.querySelector("#welcome-note")!.textContent).toBe(ui.uiWelcomeUnreachable);
-    tab("visible");
-    await settle();
-    expect(box.querySelector("#welcome-note")!.textContent).toBe("");
-  });
-
-  it("one read at a time, and a press during a quiet one is still answered", async () => {
-    const first = later();
-    const second = later();
-    const load = vi.fn<() => Promise<CollectiveState>>().mockReturnValueOnce(first.answer).mockReturnValueOnce(second.answer);
-    await open({ load });
-    tab("visible");
-    expect(load).toHaveBeenCalledTimes(1);
-    first.give(NONE);
-    await settle();
-    tab("visible");
-    tab("visible");
-    box.querySelector<HTMLElement>("#welcome-check")!.click();
-    expect(load).toHaveBeenCalledTimes(2);
-    second.give(NONE);
-    await settle();
-    expect(box.querySelector("#welcome-note")!.textContent).toBe(ui.uiWelcomeNothingNew);
-  });
-
-  it("nothing after destroy(): no read, and an answer that arrives late is dropped", async () => {
-    const onDone = vi.fn();
-    const members = vi.fn(async () => []);
-    const late = later();
-    const load = vi.fn<() => Promise<CollectiveState>>().mockResolvedValueOnce(NONE).mockReturnValueOnce(late.answer);
-    await open({ load, onDone, members });
-    tab("visible");
-    handle!.destroy();
-    late.give(DONE);
-    await settle();
-    tab("visible");
-    await settle();
-    expect(load).toHaveBeenCalledTimes(2);
-    expect(box.querySelector("#welcome-setup")).not.toBeNull();
-    expect(onDone).not.toHaveBeenCalled();
-    expect(members).not.toHaveBeenCalled();
-  });
+it("nothing after destroy(): an answer that arrives late is dropped", async () => {
+  const onDone = vi.fn();
+  const members = vi.fn(async () => []);
+  let give!: (read: CollectiveState) => void;
+  await open({ load: () => new Promise((resolve) => (give = resolve)), onDone, members });
+  handle!.destroy();
+  give(DONE);
+  await settle();
+  expect(box.querySelector("#welcome-link")).toBeNull();
+  expect(onDone).not.toHaveBeenCalled();
+  expect(members).not.toHaveBeenCalled();
 });
 
 describe("your members on the map (#74, design N1/N2)", () => {
@@ -337,29 +236,24 @@ describe("on the page", () => {
   it("a published network opens it first, mounts it once, and the hexes say done when the pod does", async () => {
     const root = document.createElement("div");
     document.body.append(root);
-    const load = vi.fn(async (): Promise<CollectiveState> => NONE);
+    const load = vi.fn(async (): Promise<CollectiveState> => DONE);
     const base = parseTree(readFileSync(join(__dirname, "../../public/onboarding.ttl"), "utf8"));
     const page = renderPage(root, base, {
       mode: "workbench", who: "x", done: new Set(["describe", "keep"]), draft: { kind: "network", name: "ZZ Net", description: "Tests." },
-      fold: { folded: false }, onSignIn: () => {}, onSignOut: () => {}, readOffers: async () => "open", welcome: { podRoot: ROOT, load },
+      fold: { folded: false }, onSignIn: () => {}, onSignOut: () => {}, readOffers: async () => "open", welcome: { load },
     } as never);
     const hex = (id: string) => root.querySelector<HTMLElement>(`#hexes button[data-tile="${id}"]`)!;
     expect(hex("welcome").className).toContain("open");
     hex("welcome").click();
     await settle();
     expect(load).toHaveBeenCalledTimes(1);
-    expect(root.querySelector("#welcome-setup")!.getAttribute("href")).toContain("?setup=" + ROOT + "&title=ZZ%20Net&description=Tests.");
-
-    // Another tile is open: coming back to the tab reads nothing and redraws nothing. Opened again, it is read again.
+    expect(hex("welcome").className).toContain("done");
+    expect(root.querySelector("#welcome-link")).not.toBeNull();
+    // Another tile, then back: mounted once, read once.
     hex("change").click();
-    tab("visible");
-    await settle();
-    expect(load).toHaveBeenCalledTimes(1);
-    load.mockResolvedValue(DONE);
     hex("welcome").click();
     await settle();
-    expect(load).toHaveBeenCalledTimes(2);
-    expect(hex("welcome").className).toContain("done");
+    expect(load).toHaveBeenCalledTimes(1);
     expect(root.querySelector("#welcome-link")).not.toBeNull();
     page.destroy();
     root.remove();

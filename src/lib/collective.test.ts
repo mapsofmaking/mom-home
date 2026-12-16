@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("./auth", () => ({ authFetch: vi.fn() }));
 const { authFetch } = await import("./auth");
-const { inviteLink, parseCollectiveConfig, readCollective, readRoster, setupLink } = await import("./collective");
+const { inviteLink, parseCollectiveConfig, readCollective, readRoster } = await import("./collective");
 
 const ROOT = "https://zz-net.pod.example/";
 const MAAKBIB = readFileSync(join(__dirname, "fixtures/maakbib-config.ttl"), "utf8");
@@ -170,23 +170,5 @@ describe("the links to the backoffice", () => {
     expect(inviteLink("https://zz-net.pod.example/config.ttl")).toBe("https://backoffice.mapsofmaking.org/?collective=https://zz-net.pod.example/config.ttl");
     expect(inviteLink("https://pod.example/a b/config.ttl?x=1&y#z")).toBe("https://backoffice.mapsofmaking.org/?collective=https://pod.example/a%20b/config.ttl%3Fx%3D1%26y%23z");
     expect(new URL(inviteLink("https://pod.example/a b/config.ttl")).searchParams.get("collective")).toBe("https://pod.example/a b/config.ttl");
-  });
-
-  it("the set-up: the pod root, then the network's name and description", () => {
-    expect(setupLink(ROOT, "ZZ Net", "A network of test workshops.")).toBe(
-      "https://backoffice.mapsofmaking.org/?setup=https://zz-net.pod.example/&title=ZZ%20Net&description=A%20network%20of%20test%20workshops."
-    );
-    const words = { title: "Réseau #1 & co", description: "50% + more?\nÀ bientôt = 🛠" };
-    const params = new URL(setupLink("https://pod.example/zz", words.title, words.description)).searchParams;
-    expect(Object.fromEntries(params)).toEqual({ setup: "https://pod.example/zz/", ...words });
-  });
-
-  it("the set-up leaves out a title or a description that is empty or too long, never cuts it", () => {
-    const keys = (title: string, description: string) => [...new URL(setupLink(ROOT, title, description)).searchParams.keys()];
-    expect(keys("", "  ")).toEqual(["setup"]);
-    expect(keys("x".repeat(200), "y".repeat(2000))).toEqual(["setup", "title", "description"]);
-    expect(keys("x".repeat(201), "y".repeat(2001))).toEqual(["setup"]);
-    // Within 2000 characters, but 9 bytes of link for each: more than a server takes.
-    expect(keys("網", "網".repeat(1000))).toEqual(["setup", "title"]);
   });
 });

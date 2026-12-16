@@ -1,7 +1,7 @@
 /**
  * A network as a Solid collective (#69), read from its pod: `collective.ttl` that the backoffice reads (public),
- * the inbox where requests to join arrive, and the roster (private). Home only reads it. The backoffice sets a
- * collective up, finishes one, and answers the requests (docs/decisions.md, 2026-12-15); home links to it.
+ * the inbox where requests to join arrive, and the roster (private). Home only reads it. We set a collective up
+ * with its network, in the backoffice (docs/decisions.md, 2026-12-16), where its requests are answered.
  *
  * Copied, not packaged (kit ADR 004), from solid-backoffice @ ea20fad:
  * - `src/lib/collective.ts`: `parseCollectiveConfig` with `explainParseError`, `KNOWN_PREFIXES`, `isFolderPath`
@@ -215,31 +215,13 @@ export function inviteLink(configUrl: string): string {
   return `${BACKOFFICE_URL}/?collective=${inQuery(configUrl)}`;
 }
 
-/** The longest title and description the backoffice takes from a link. */
-const SETUP_MAX = { title: 200, description: 2000 } as const;
-/** And the longest once encoded: 2000 letters of Cyrillic are 12 KB of link, and a server refuses a request line over 8 KB. */
-const SETUP_MAX_ENCODED = 6000;
-
-/**
- * The backoffice's set-up for this pod, its form filled in from the network's file. The link writes nothing: the
- * person presses the form's button there. A title or description that is empty, or longer than the backoffice
- * takes, is left out: an empty field is seen, a text cut short is not.
- */
-export function setupLink(podRoot: string, title: string, description: string): string {
-  const word = (key: keyof typeof SETUP_MAX, text: string) => {
-    const encoded = encodeURIComponent(text);
-    return text && text.length <= SETUP_MAX[key] && encoded.length <= SETUP_MAX_ENCODED ? `&${key}=${encoded}` : "";
-  };
-  return `${BACKOFFICE_URL}/?setup=${inQuery(withRoot(podRoot))}${word("title", title.trim())}${word("description", description.trim())}`;
-}
-
 /** What a collective needs besides its file parsing: its roster, its inbox, and that file readable by anyone. */
 export type Part = "roster" | "inbox" | "public";
 
 export type CollectiveState =
   /** Neither `collective.ttl` nor `config.ttl` at the pod root (404): the network isn't a collective yet. */
   | { state: "none" }
-  /** The file is there and something it needs is missing, whoever wrote it: said, and fixed in the backoffice. */
+  /** The file is there and something it needs is missing, whoever wrote it: said, and finished with us. */
   | { state: "incomplete"; configUrl: string; collective: Collective; missing: Part[] }
   /** It parses, its roster and inbox exist, and a stranger can read it: the tile is done. */
   | { state: "done"; configUrl: string; collective: Collective; link: string };

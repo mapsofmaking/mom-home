@@ -237,11 +237,10 @@ function renderWorkbenchView(
     moveSpace: pod ? (next) => moveSpace(spaceFileUrl(pod.root), next) : undefined,
     // Tile C on a later visit (S4, #39): the whole profile, read from the space file and saved to it in one patch.
     profileTool: pod ? { load: () => loadProfile(spaceFileUrl(pod.root), tree!.profile), save: (edit) => saveProfile(spaceFileUrl(pod.root), tree!.profile, edit) } : undefined,
-    // The welcome tile (#69): the network as a collective, read from the pod root; the backoffice sets it up. Only a
+    // The welcome tile (#69): the network as a collective, read from the pod root; we set it up. Only a
     // network's tree has the tile (onb:forKind), so a space never reaches these.
     welcome: pod
       ? {
-          podRoot: pod.root,
           load: () => readCollective(pod.root),
           // #74: the spaces the map counts as members, by the network's own file address; then who the roster lists.
           members: async (collective) => markMembers(await readMembers(spaceFileUrl(pod.root)), () => readRoster(collective, pod.root)),

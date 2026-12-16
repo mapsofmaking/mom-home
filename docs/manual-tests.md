@@ -318,31 +318,22 @@ throwaway pod (`zz-` address), at 1541×751 and on a phone.
 
 ## 14 · A network welcomes its members (#69)
 
-A network's own tile, "Welcome your members" (hex q0 r1), sends the coordinator to the backoffice, which sets the
-network up as a Solid collective, then shows the invitation link. Home writes none of it. Accepting and refusing
-happen in the backoffice too. Run on production with throwaway accounts (`zz-` addresses), at 1541×751, with the
-browser's network tab open. Needs the backoffice release that reads `?setup=`.
+A network's own tile, "Welcome your members" (hex q0 r1), shows the invitation link once the network is a Solid
+collective. We set that up with the network, in the backoffice; home only reads it. Run on production with
+throwaway accounts (`zz-` addresses), at 1541×751, with the browser's network tab open.
 
-**(a) A new network: set up in the backoffice, and back.**
+**(a) A new network: not set up, then set up by us.**
 
 **Do:** signed out, tile A: "A network", name "ZZ Net", area "Flanders", a description. "Publish it", the pod
-door, create `zz-net`, sign in, "Put it on the map". Then the welcome tile (it opens first). Press "Check again".
-Press "Set it up in the backoffice ↗", sign in there as `zz-net`, look at the form, come back to home's tab without
-pressing its button, then go and press it, and come back again.
+door, create `zz-net`, sign in, "Put it on the map". Then the welcome tile (it opens first). Then, in the
+backoffice as `zz-net`, "Set up a collective on this pod", and reload home.
 
 **Expect:**
 - A space never sees this tile (describe a space in a fresh tab: no hex at q0 r1).
-- The tile is one Bernard line, one sentence, the link and "Check again": no form, no pop-up, no scroll at 1541×751.
-- The link opens a new tab at
-  `https://backoffice.mapsofmaking.org/?setup=https://zz-net.pod.mapsofmaking.org/&title=ZZ%20Net&description=…`, and
-  the form there holds the name and the description.
-- "Check again" says "Nothing new in your pod yet." Back without having set it up: the tile looks the same, without
-  a flicker, and the keyboard focus is still on the link.
-- Back after setting it up: the tile shows the invitation by itself, ending in `/collective.ttl`, and its hex says
-  done. Copy puts the link on the clipboard; "Requests to join arrive in the backoffice" opens the backoffice.
+- Before: one Bernard line and one sentence saying we set this up with the network. Nothing to press, no scroll.
+- After: the tile is done, its link ending in `/collective.ttl`. Copy puts it on the clipboard; "Requests to join
+  arrive in the backoffice" opens the backoffice.
 - Home's own requests for the tile are GET and HEAD only (`collective.ttl`, `config.ttl`, the roster, `inbox/`).
-- With the network cut, "Check again" says the pod isn't answering and the link stays.
-- Signed out and in again: the tile is done (read from the pod) and shows the link.
 - In a private window, the invitation opens; another `zz-` account asks to join, and `zz-net` can accept it.
 
 **A network home set up before (`config.ttl`, `membres.ttl`).** **Do:** sign in as one. **Expect:** the tile is done as

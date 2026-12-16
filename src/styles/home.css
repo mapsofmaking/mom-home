@@ -199,7 +199,6 @@
 /* The pod form: the two passphrase fields side by side, one under the other on a phone. */
 .wb-pass-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-14); align-items: start; }
 .wb-form-actions { display: flex; gap: var(--space-14); align-items: center; flex-wrap: wrap; }
-a.wb-cta { text-decoration: none; }
 @media (max-width: 560px) { .wb-pass-pair { grid-template-columns: minmax(0, 1fr); } }
 /* "Add more" (AC3): a phone folds the optional fields behind it. */
 .wb-more { display: none; }
