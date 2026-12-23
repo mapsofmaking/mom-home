@@ -223,6 +223,10 @@
   onb:uiMapMoveNotJson "A space with this name is already on the map, from {address}. That file can't say it moved (only a JSON file can), so give your space another name, or ask us to remove the old one from the map."@en ;
   onb:uiMapMoveNotJsonForNetwork "A network with this name is already on the map, from {address}. That file can't say it moved (only a JSON file can), so give your network another name, or ask us to remove the old one from the map."@en ;
   onb:uiMapMoveNotYet "The map doesn't see the line in {address} yet. A file can take a few minutes to change online: check again in a moment."@en ;
+  # A space from the SpaceAPI directory, claimed from a pod: Maps of Making approves it by hand (2026-12-23).
+  onb:uiMapReviewPending "Your file is safe in your pod. This name is already on the map, from {address}, so Maps of Making checks that it's yours before it goes on. Nothing more to do: sign in here again later to see it."@en ;
+  onb:uiMapReviewSkip "To skip the wait, if you can edit that old file: add this line at its top level (or just the movedTo line inside its \"mom\" block if it has one), then check again."@en ;
+  onb:uiMapReviewRefused "Maps of Making couldn't confirm that {address} is yours, so your file isn't on the map. It is still safe in your pod."@en ;
   onb:uiMapDown "The map isn't answering right now. Your file is in your pod and public: press again in a moment."@en ;
   onb:uiOnMapLive "On the map, live"@en ;
   onb:uiPinLate "The map is still drawing your pin. It shows there in a minute."@en ;

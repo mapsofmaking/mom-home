@@ -7,6 +7,7 @@
  * tree's (`onb:ui*` on `:keep`); this file decides which line, never what it says.
  */
 import type { MoveSource, OnMap } from "../lib/onmap";
+import type { MapReview } from "../lib/publish";
 import type { Tile } from "../tree/parse";
 import { bernard, esc } from "./html";
 import { tileUi } from "./tilewords";
@@ -20,7 +21,7 @@ export const PUBLISH_UI_KEYS = [
   "uiStepPublic", "uiStepPublicWorking", "uiStepPublicDone", "uiStepPublicAlready", "uiPublicUnknown", "uiPublicNotPublic",
   "uiPublicBlocked", "uiPublicWider", "uiPublicNoControl", "uiPublicConflict", "uiPublicGone", "uiPublicNoWac",
   "uiStepMap", "uiStepMapWorking", "uiStepMapDone", "uiMapRefused", "uiMapNameTaken", "uiMapDown",
-  "uiMapMoveFrom", "uiMapMoveCopy", "uiMapMoveDownload", "uiMapMoveDownloadGo", "uiMapMoveNoDownload", "uiMapMoveCheck", "uiMapMoveNotYet", "uiMapMoveUnreadable", "uiMapMoveNotJson", "uiOnMapLive", "uiPinLate",
+  "uiMapMoveFrom", "uiMapMoveCopy", "uiMapMoveDownload", "uiMapMoveDownloadGo", "uiMapMoveNoDownload", "uiMapMoveCheck", "uiMapMoveNotYet", "uiMapMoveUnreadable", "uiMapMoveNotJson", "uiMapReviewPending", "uiMapReviewSkip", "uiMapReviewRefused", "uiOnMapLive", "uiPinLate",
   "uiFileAddress", "uiCopy", "uiCopied", "uiSeeOnMap",
 ] as const;
 export type PublishUiKey = (typeof PUBLISH_UI_KEYS)[number];
@@ -54,10 +55,12 @@ export interface PublishState {
   moveFrom: string;
   /** What that old file turned out to be (probed once from here); "unknown" until the probe answers. */
   moveSource: MoveSource | "unknown";
+  /** Maps of Making checks this claim by hand: waiting, or refused. Null: the map keeps no such check. */
+  review: MapReview | null;
 }
 
 export const IDLE: PublishState = {
-  file: "idle", pub: "idle", pubLine: "", message: "", fileLine: "", dropped: "", failedCode: null, map: "idle", onMap: null, fileUrl: "", moveFrom: "", moveSource: "unknown",
+  file: "idle", pub: "idle", pubLine: "", message: "", fileLine: "", dropped: "", failedCode: null, map: "idle", onMap: null, fileUrl: "", moveFrom: "", moveSource: "unknown", review: null,
 };
 
 /** All three steps done: the threshold shows instead of the steps. */
@@ -116,6 +119,8 @@ export function renderPublishPanel(tile: Tile, state: PublishState): string {
   // Before the press there is only Bernard's line and the button: an empty step marker reads as a checkbox
   // to tick, and the step's name repeats Bernard (Nicolas, 2026-11-03). Each step shows once it has started.
   const detail = (step: StepState, working: string, done: string) => (step === "working" ? working : step === "done" ? done : "");
+  // Waiting for a person's check is not a failure: the step stays open.
+  const waiting = nameTaken(state) && state.review === "pending";
   const steps =
     state.file === "idle"
       ? ""
@@ -123,15 +128,22 @@ export function renderPublishPanel(tile: Tile, state: PublishState): string {
     <ol class="wb-steps" aria-label="${esc(ui("uiPublishGo"))}">
       ${line(ui("uiStepFile"), state.file, detail(state.file, ui("uiStepFileWorking"), state.fileLine))}
       ${state.pub === "idle" ? "" : line(ui("uiStepPublic"), state.pub, detail(state.pub, ui("uiStepPublicWorking"), state.pubLine))}
-      ${state.map === "idle" ? "" : line(ui("uiStepMap"), state.map, detail(state.map, ui("uiStepMapWorking"), ui("uiStepMapDone")))}
+      ${state.map === "idle" ? "" : line(ui("uiStepMap"), waiting ? "working" : state.map, detail(state.map, ui("uiStepMapWorking"), ui("uiStepMapDone")))}
     </ol>`;
   const working = state.file === "working" || state.pub === "working" || state.map === "working";
   const status = failed ? state.message : state.dropped;
   // name_taken is not an error to fix here: said quietly, with no button (#74, #82).
   const taken = nameTaken(state);
+  // A claim checked by hand: said first, on its own, so "it's waiting" isn't lost in the steps that skip the wait.
+  const review = taken && state.review
+    ? `
+    <p class="wb-aside" id="publish-review" role="status" tabindex="-1">${esc(ui(state.review === "pending" ? "uiMapReviewPending" : "uiMapReviewRefused", { address: state.moveFrom }))}</p>`
+    : "";
   // Only a file the map can read as JSON can carry the line; for any other, the message says what to do instead.
-  if (taken && state.moveFrom && (state.moveSource === "unknown" || state.moveSource === "movable")) return `${steps}${renderMove(ui, state)}`;
-  return `${steps}
+  if (taken && state.moveFrom && (state.moveSource === "unknown" || state.moveSource === "movable")) return `${steps}${review}${renderMove(ui, state)}`;
+  // Waiting, and the old file can't carry the line: there is nothing to do but wait.
+  if (review && state.review === "pending") return `${steps}${review}`;
+  return `${steps}${review}
     <p class="${failed && !taken ? "hint is-error" : "wb-aside"}" id="publish-status" role="status" tabindex="-1">${esc(status)}</p>
     ${taken ? "" : `<div class="wb-form-actions"><button type="button" class="btn btn-primary wb-cta" id="publish-go"${
       working ? ' disabled aria-busy="true"' : ""

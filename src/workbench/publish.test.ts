@@ -432,6 +432,50 @@ describe("on the map, and the threshold (14.4 S3, #13; AC4, AC4b)", () => {
     }
   });
 
+  describe("a claim Maps of Making checks by hand", () => {
+    const OLD = "https://old.example/spaceapi.json";
+    const words = keep.ui as Record<string, string>;
+    const line = (key: string) => words[key].replace("{address}", OLD);
+    const claim = async (review: "pending" | "refused", body: string) => {
+      const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(body, { status: 200 }));
+      const putOnMap = vi.fn(async (_url: string, replaces?: string): Promise<OnMap> => {
+        throw replaces ? new PublishError("map-move-unproven", "x", 409, [], null, replaces) : new PublishError("map-name-taken", "x", 409, [], null, OLD, review);
+      });
+      const root = open(vi.fn(async () => ok()), { putOnMap });
+      await go(root);
+      return { root, done: () => fetchMock.mockRestore() };
+    };
+
+    it("waiting: says so first, not as a failure, then how to skip the wait; checking too early keeps it said", async () => {
+      const { root, done } = await claim("pending", "{}");
+      await vi.waitFor(() => expect(root.querySelector("#move-download")).not.toBeNull());
+      expect(text(root, "#publish-review")).toBe(line("uiMapReviewPending"));
+      expect(text(root, "#publish-status")).toBe(words.uiMapReviewSkip);
+      expect([...root.querySelectorAll(".wb-steps .sp-unlock-marker")].map((m) => m.textContent)).toEqual(["✓", "✓", "…"]);
+      expect(root.querySelector("#publish-go")).toBeNull();
+      root.querySelector<HTMLButtonElement>("#move-check")!.click();
+      await vi.waitFor(() => expect(text(root, "#publish-status")).toBe(line("uiMapMoveNotYet")));
+      expect(text(root, "#publish-review")).toBe(line("uiMapReviewPending"));
+      done();
+    });
+
+    it("waiting, and the old file can't carry the line: only the wait", async () => {
+      const { root, done } = await claim("pending", "<html>");
+      await vi.waitFor(() => expect(root.querySelector("#move-check")).toBeNull());
+      expect(text(root, "#publish-review")).toBe(line("uiMapReviewPending"));
+      for (const id of ["#publish-status", "#copy-moved", "#publish-go"]) expect(root.querySelector(id)).toBeNull();
+      done();
+    });
+
+    it("refused: says so, and the line in the old file still proves it", async () => {
+      const { root, done } = await claim("refused", "{}");
+      await vi.waitFor(() => expect(root.querySelector("#move-download")).not.toBeNull());
+      expect(text(root, "#publish-review")).toBe(line("uiMapReviewRefused"));
+      expect(text(root, "#publish-status")).toBe(line("uiMapMoveFrom"));
+      done();
+    });
+  });
+
   it("while the old file is being looked at, the move shows without the download", async () => {
     const OLD = "https://pod.example/space.json";
     let release!: (r: Response) => void;

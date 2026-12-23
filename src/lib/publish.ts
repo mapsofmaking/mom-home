@@ -54,6 +54,12 @@ export type PublishCode =
   /** A file of that name is there and isn't the space's logo: left alone (14.6 S6). */
   | "taken";
 
+/**
+ * A listed space (SpaceAPI's directory) claimed from a pod is approved by hand (Jason, 2026-12-23): the map answers
+ * 409 `name_taken` with `review` while the claim waits, or once it was refused. No `review`: no such check.
+ */
+export type MapReview = "pending" | "refused";
+
 export class PublishError extends Error {
   readonly code: PublishCode;
   readonly status: number | null;
@@ -62,15 +68,19 @@ export class PublishError extends Error {
   readonly rulesWere: "made-public" | "already-public" | null;
   /** For "map-name-taken" and "map-move-unproven": the address the map holds that name from (#87), when it says. */
   readonly moveFrom: string | null;
+  /** For "map-name-taken": where Maps of Making's own check of the claim stands, when the map keeps one. */
+  readonly review: MapReview | null;
   constructor(
     code: PublishCode,
     message: string,
     status: number | null = null,
     missing: SpaceFileProblem[] = [],
     rulesWere: "made-public" | "already-public" | null = null,
-    moveFrom: string | null = null
+    moveFrom: string | null = null,
+    review: MapReview | null = null
   ) {
     super(message);
+    this.review = review;
     this.moveFrom = moveFrom;
     this.rulesWere = rulesWere;
     this.name = "PublishError";
