@@ -387,6 +387,12 @@ has a draft: the box holds the address, nothing is read until "Read it".
 **(e) Failures.** `https://example.org/` (a web page): "That file can't be read: …" with the map's reason, focus
 back in the box, the draft untouched. Signed in, tile A shows no import line.
 
+**(f) `?space=` (the map card's "Register this space").** **Do:** on the map, open an unclaimed VOW space, press
+"Register this space", in a fresh window. **Expect:** the address loses `?space=…`; name, street, city, pin and
+website are filled; "Filled in from the map. Keep the name as it is…" shows; "Not carried over from the map: memberOf:
+vow". Again with a draft in this browser: "This replaces everything typed here…" is asked first. Publishing under the
+same name takes over the unclaimed pin (map, 25 km rule); under another name it makes a second one.
+
 ## 16 · A network's members on the map, and a name already taken (#74)
 
 Production, 1541×751. Needs map #95 deployed (`/api/network-members`). Nothing in this section writes anywhere

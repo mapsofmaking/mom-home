@@ -81,6 +81,13 @@
   onb:uiImportReplace "Replace it"@en ;
   onb:uiFromFile "Also from your file, written as it is: {what}."@en ;
   onb:uiFromFileDrop "Leave these out"@en ;
+  # Start from the map's own record (the card's "Register this space", ?space=<id>).
+  onb:uiMapReading "Reading what the map has."@en ;
+  onb:uiMapDone "Filled in from the map. Keep the name as it is, so the map knows it's the same space. Check the rest."@en ;
+  onb:uiMapNotListed "The map has no unclaimed space under that link. Describe yours here."@en ;
+  onb:uiMapNotCarried "Not carried over from the map: {keys}"@en ;
+  onb:uiMapReplaceAsk "This replaces everything typed here with what the map has."@en ;
+  onb:uiFromMap "Also from the map, written as it is: {what}."@en ;
   onb:uiFromFileNetworks "networks {list}"@en ;
   onb:uiFromFileGoals "goals {list}"@en ;
   onb:uiFromFileTopics "topics {list}"@en ;

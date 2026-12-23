@@ -60,6 +60,8 @@ export interface Draft {
   contacts?: { type: string; value: string; key?: string }[];
   /** "file": the pin is the imported file's own (#73); typing a missing country then doesn't ask the geocoder again. */
   pinFrom?: "file";
+  /** "map": filled from the map's own record (`?space=`), so tile A says "from the map", not "from your file". */
+  filledFrom?: "map";
   /** What an import found in the file and the draft can't hold (tile A says so, #73): keys, or "key: value". */
   notCarried?: string[];
   event?: { title: string; date: string };

@@ -337,6 +337,7 @@ export function draftFromStore(raw: unknown): Draft {
   }
   if (out.kind !== "network") delete out.kind;
   if (out.pinFrom !== "file") delete out.pinFrom;
+  if (out.filledFrom !== "map") delete out.filledFrom;
   return out as Draft;
 }
 

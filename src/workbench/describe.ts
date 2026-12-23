@@ -77,6 +77,7 @@ export const UI_KEYS = [
   "uiImport", "uiImportUrl", "uiImportGo", "uiImportReading", "uiImportDone", "uiImportNotRead", "uiImportUnavailable",
   "uiImportRate", "uiNotCarried", "uiImportReplaceAsk", "uiImportReplace", "uiFromFile", "uiFromFileDrop",
   "uiFromFileNetworks", "uiFromFileGoals", "uiFromFileTopics", "uiFromFileHours", "uiFromFileContacts",
+  "uiMapReading", "uiMapDone", "uiMapNotListed", "uiMapNotCarried", "uiMapReplaceAsk", "uiFromMap",
 ] as const;
 export type UiKey = (typeof UI_KEYS)[number];
 
@@ -266,7 +267,7 @@ function importLine(draft: Draft, w: DescribeWords, typed: boolean, importUrl: s
 /** What the file held and the draft can't: one line, every key named, never cut (nothing is dropped silently). */
 export function notCarriedLine(draft: Draft, w: DescribeWords): string {
   const keys = draft.notCarried ?? [];
-  return keys.length ? `<p class="hint wb-not-carried" id="not-carried">${esc(w.ui("uiNotCarried", { keys: keys.join(", ") }))}</p>` : "";
+  return keys.length ? `<p class="hint wb-not-carried" id="not-carried">${esc(w.ui(draft.filledFrom === "map" ? "uiMapNotCarried" : "uiNotCarried", { keys: keys.join(", ") }))}</p>` : "";
 }
 
 /**
@@ -283,7 +284,7 @@ export function fromFileLine(draft: Draft, w: DescribeWords): string {
   if (draft.hours?.trim()) parts.push(w.ui("uiFromFileHours", { hours: draft.hours.trim() }));
   if (draft.contacts?.length) parts.push(w.ui("uiFromFileContacts", { list: draft.contacts.map((h) => h.value).join(", ") }));
   if (!parts.length) return "";
-  return `<p class="hint wb-from-file" id="from-file">${esc(w.ui("uiFromFile", { what: parts.join(" · ") }))}
+  return `<p class="hint wb-from-file" id="from-file">${esc(w.ui(draft.filledFrom === "map" ? "uiFromMap" : "uiFromFile", { what: parts.join(" · ") }))}
         <button type="button" class="inline-link" id="from-file-drop">${esc(w.ui("uiFromFileDrop"))}</button></p>`;
 }
 
