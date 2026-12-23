@@ -69,6 +69,13 @@ describe("on the map (14.4 S3, #13)", () => {
     await expect(registerOnMap(FILE, said({ error: "name_taken", replaces: "javascript:alert(1)" }))).rejects.toMatchObject({ code: "map-name-taken", moveFrom: null });
   });
 
+  it("name_taken carries the check by hand: waiting or refused, anything else is none", async () => {
+    const said = (detail: object) => fakeMap({ register: () => new Response(JSON.stringify({ detail }), { status: 409 }) }).fetchImpl;
+    for (const [review, read] of [["pending", "pending"], ["refused", "refused"], ["later", null], [undefined, null]]) {
+      await expect(registerOnMap(FILE, said({ error: "name_taken", replaces: "https://old.example/a.json", review }))).rejects.toMatchObject({ code: "map-name-taken", review: read });
+    }
+  });
+
   it("sends replaces when asked, and tells a move not proven yet apart from a refusal (#87)", async () => {
     const OLD = "https://pod.example/shared/openfab.json";
     const map = fakeMap();
