@@ -468,6 +468,18 @@ describe("tile A from the map's record (?space=)", () => {
     root.remove();
   });
 
+  it("a name with accents, apostrophes, quotes and markup shows as it is, and can be changed", async () => {
+    const name = `L'Établi d’Orléans "Fab & Co" <b>Łódź</b>`;
+    const { root, opts } = mount({ readMap: async () => ({ draft: { ...record().draft, name }, notCarried: [] }) });
+    const field = () => root.querySelector<HTMLInputElement>("#f-name")!;
+    await vi.waitFor(() => expect(field().value).toBe(name));
+    expect(field().readOnly || field().disabled).toBe(false);
+    field().value = "Autre nom";
+    field().dispatchEvent(new Event("input", { bubbles: true }));
+    expect(opts.draft.name).toBe("Autre nom");
+    root.remove();
+  });
+
   it("a draft of this browser's own: asks first; Keep it keeps it, Replace it takes the map's", async () => {
     for (const [button, name] of [["#import-keep", "Mine"], ["#import-replace", "Theirs"]]) {
       const { root, opts } = mount({ draft: { name: "Mine" } });
