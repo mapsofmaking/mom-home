@@ -41,6 +41,13 @@ describe("draftFromMap: a listed space as tile A's draft", () => {
     expect(draft.country).toBeUndefined(); // the form asks for it
   });
 
+  it("any list's tag, or none: wherever the map shows its button, the form fills", () => {
+    for (const source of ["fabnet-world", "scraped-fabTafel", "spaceapi-directory", "some-new-list"]) {
+      expect(draftFromMap(rows([[`${MOM}source`, source], [`${S}name`, "X"]]))?.draft.name).toBe("X");
+    }
+    expect(draftFromMap(rows([[`${S}name`, "X"]]))?.draft.name).toBe("X");
+  });
+
   it("only a listed space: not one that registered itself, not the canary, not nothing", () => {
     for (const source of ["self-registered", "canary"]) expect(draftFromMap(rows([[`${MOM}source`, source], [`${S}name`, "X"]]))).toBeNull();
     expect(draftFromMap([])).toBeNull();

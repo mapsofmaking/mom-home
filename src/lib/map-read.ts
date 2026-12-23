@@ -33,7 +33,12 @@ const queryFor = (id: string) => {
   return `SELECT ?p ?o WHERE { GRAPH ${iri} { { ${iri} ?p ?o FILTER(!isBlank(?o)) } UNION { ${iri} <${SCHEMA}geo> ?geo . ?geo ?p ?o } } }`;
 };
 
-const listed = (source: string | null) => source !== null && (source.startsWith("scraped-") || source === "spaceapi-directory");
+/**
+ * The map's own rule for showing "Register this space" (its provenance.py `provenance_of`): every record but one
+ * that registered itself and the canary. Not a list of the known tags: a list tagged otherwise (`fabnet-world`)
+ * had the button on the map, and a form here that said there was no such space.
+ */
+const listed = (source: string | null) => source !== "self-registered" && source !== "canary";
 
 function contactOf(json: string | null): Record<string, unknown> {
   try {
