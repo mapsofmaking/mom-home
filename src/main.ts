@@ -43,7 +43,7 @@ import { loadProfile, saveProfile } from "./lib/profile";
 import { isMapId } from "./lib/map-read";
 import { makeSpacePublic, PublishError, readSpaceAt, readSpaceFile, spaceFileUrl, spaceIsPublic, writeSpaceFile } from "./lib/publish";
 import { registerSpace, spacesInPublicIndex } from "./lib/typeindex";
-import { readCollective, readRoster, type CollectiveState } from "./lib/collective";
+import { describeFromCollective, readCollective, readRoster, type CollectiveState } from "./lib/collective";
 import { markMembers, readMembers } from "./lib/members";
 import { forKind } from "./tree/kind";
 import type { Draft } from "./workbench/previews";
@@ -438,8 +438,10 @@ async function main(): Promise<void> {
       }
       return readSpaceFile(root);
     };
+    let unread = false;
     const found = await firstReadable().catch((err) => {
       if (err instanceof PublishError && err.code === "expired") throw err;
+      unread = true;
       console.warn("Could not read space.ttl:", err);
       return null;
     });
@@ -459,13 +461,17 @@ async function main(): Promise<void> {
     const kinded = forKind(tree!, found?.draft.kind);
     // A network's collective (#69), read once here for its tile's done check. A 401 there is the error view's "sign in
     // again", like the space file's; anything else (a 403 included) costs the tile's done, and the tile says why.
-    const collective: CollectiveState | null = kinded.tiles.some((t) => t.act === "welcome")
+    // Also with no space file yet: a network's description, written in the backoffice, fills tile A's empty one below.
+    const noSpaceYet = !found && !unread;
+    const collective: CollectiveState | null = noSpaceYet || kinded.tiles.some((t) => t.act === "welcome")
       ? await readCollective(root).catch((err) => {
           if (err instanceof PublishError && err.code === "expired") throw err;
           console.warn("Could not read the network's collective:", err);
           return null;
         })
       : null;
+    // A file that is there and can't be read is not "no space yet": its own description may be in it.
+    if (noSpaceYet) describeFromCollective(draft, collective);
     // Settings that can't be read cost the remembered fold, not the page.
     const [name, doneOnPod, settings] = await Promise.all([
       displayName(webId),

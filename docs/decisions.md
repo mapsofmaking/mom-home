@@ -6,6 +6,16 @@ itself is tracked in issues and on the `mapsofmaking` org project; older story f
 
 Kit-level decisions (Solid, ACLs, sign-in) are ADRs in the kit repo; this file only records home's own.
 
+## 2026-12-23
+
+- **A network's description is written in the backoffice, and home starts from it** (Jason; amends "The two
+  descriptions stay apart" of 2026-11-20, below). `schema:description` in the collective's file (`collective.ttl`,
+  else `config.ttl` on a 404) is the reference; `space.ttl` holds a copy, which the map reads. When a network
+  signs in and its pod has no space file yet, tile A's empty description is filled from the collective's and stays
+  editable. Typed words are never replaced; a file that is missing or can't be read leaves the field empty.
+  Two limits: a network that describes itself before its collective is set up (the usual order since 2026-12-16)
+  finds the field empty, and a later change in the backoffice doesn't reach a `space.ttl` already written.
+
 ## 2026-12-16
 
 - **Setting a network up as a collective is a service, not a button** (Nicolas; amends the entry of 2026-12-15
