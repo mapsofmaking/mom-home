@@ -6,6 +6,20 @@ itself is tracked in issues and on the `mapsofmaking` org project; older story f
 
 Kit-level decisions (Solid, ACLs, sign-in) are ADRs in the kit repo; this file only records home's own.
 
+## 2026-12-23
+
+- **"Report a problem" on every screen, and usage statistics after a yes** (Jason). The button sends the message,
+  an email (required), the WebID, the page, the browser, the last errors and a picture of the screen to Maps of
+  Making's feedback service (the Product app's; the format is in `src/report/send.ts`). Its parts:
+  - **The email is looked for before it is asked**: the profile, then the pod account when it says the WebID is
+    its own (`src/report/email.ts`). Either way the person sees it and can change it.
+  - **The person sees everything first**: the picture can be left out, and the rest is listed under "What else we
+    receive". Passphrases and a network's members never show in the picture (the roster is private, 2026-12-15).
+  - **PostHog loads only after a yes**, on its EU servers. It gets the steps opened and the buttons pressed,
+    by our own names for them: no page text, session recording, WebID or email. A no costs nothing and is asked once; the answer can be changed in the report form.
+  - **Both are settings of the deploy** (`FEEDBACK_URL`, `POSTHOG_KEY` → `/report.json`): empty, neither shows.
+  - The words are in `src/report/words.ts`, not in the tree: the button must work when the tree is what failed.
+
 ## 2026-12-16
 
 - **Setting a network up as a collective is a service, not a button** (Nicolas; amends the entry of 2026-12-15

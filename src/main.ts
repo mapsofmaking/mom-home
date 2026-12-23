@@ -18,6 +18,7 @@ import "./styles/theme.css";
 import "./styles/patterns.css";
 import "./styles/editorial.css";
 import "./styles/home.css";
+import "./styles/report.css";
 import { completeLogin, discoverOidcIssuer, endAppSession, identities, loginWithIdentifier, logout, switchTo } from "./lib/auth";
 import { leavingForProvider, switchTarget } from "./lib/switch";
 import { defineSolidAccount, type SwitchChoice } from "solid-kit-core";
@@ -48,6 +49,9 @@ import { markMembers, readMembers } from "./lib/members";
 import { forKind } from "./tree/kind";
 import type { Draft } from "./workbench/previews";
 import type { Tree } from "./tree/parse";
+import { mountReport, type ReportHandle } from "./report/button";
+import { forgetErrors, watchErrors } from "./report/errors";
+import { loadSettings } from "./report/settings";
 
 const app = document.querySelector<HTMLDivElement>("#app")!;
 
@@ -300,6 +304,8 @@ function renderWorkbenchView(
  */
 async function leave(): Promise<void> {
   await writes.catch(() => {});
+  report?.forget();
+  forgetErrors();
   podRoot = null;
   currentWebId = null;
   clearPodMade();
@@ -593,6 +599,14 @@ function renderTreeErrorView(err: unknown): void {
   });
   focusView(app);
 }
+
+/**
+ * "Report a problem" (src/report/): beside `#app`, so it is there on every screen, the ones that failed included.
+ * Its settings are read apart from the rest: a report must not wait for the tree or the pod.
+ */
+let report: ReportHandle | null = null;
+watchErrors();
+void loadSettings().then((settings) => (report = mountReport({ settings, webId: () => currentWebId })));
 
 trackInputModality();
 main();

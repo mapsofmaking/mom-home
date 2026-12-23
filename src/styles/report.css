@@ -1,0 +1,30 @@
+/* "Report a problem" and the question about statistics (src/report/). Prefix rp-: on every screen, above all of them. */
+.rp { display: contents; }
+.rp-open { position: fixed; z-index: 40; right: calc(var(--space-16) + env(safe-area-inset-right)); bottom: calc(var(--space-16) + env(safe-area-inset-bottom)); background: var(--surface-white); box-shadow: var(--shadow); }
+/* Room under the page, so the button never sits on its last line. */
+body:has(.rp-open) { padding-bottom: 72px; }
+.rp-ask { position: fixed; z-index: 41; left: calc(var(--space-16) + env(safe-area-inset-left)); bottom: calc(var(--space-16) + env(safe-area-inset-bottom)); width: 340px; max-width: calc(100vw - 2 * var(--space-16)); padding: var(--space-14); background: var(--surface-white); color: var(--ink); border: 1.5px solid var(--ink); box-shadow: var(--shadow); font-size: 13px; line-height: 1.45; }
+.rp-ask p { margin: 0 0 var(--space-10); }
+.rp-ask-row { display: flex; gap: var(--space-8); }
+.rp-ask-row .btn { flex: 1; justify-content: center; }
+/* A phone: the question sits above the button, never over it. */
+@media (max-width: 640px) { .rp-ask { bottom: calc(72px + env(safe-area-inset-bottom)); } }
+.rp-dialog { margin: auto; width: 520px; max-width: calc(100vw - 2 * var(--space-10)); max-height: calc(100dvh - 2 * var(--space-10)); padding: var(--space-20); overflow: auto; background: var(--paper); color: var(--ink); border: 1.5px solid var(--ink); border-radius: 0; box-shadow: var(--shadow); }
+.rp-dialog::backdrop { background: rgb(0 0 0 / 0.35); }
+.rp-form { display: flex; flex-direction: column; gap: var(--space-14); }
+.rp-form[hidden], .rp-done[hidden] { display: none; }
+.rp-title { margin: 0; font-size: 20px; outline: none; }
+.rp-dialog .wb-aside { margin: 0; }
+.rp-dialog textarea { width: 100%; box-sizing: border-box; resize: vertical; font: inherit; }
+.rp-label { font-weight: 600; font-size: 13px; }
+.rp-shot { display: block; align-self: flex-start; max-width: 100%; max-height: 180px; border: 1px solid var(--rule); }
+.rp-shot[hidden] { display: none; }
+#rp-shot-toggle { align-self: flex-start; }
+/* For robots only: off the screen rather than display:none, which they skip. */
+.rp-website { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.rp-also { font-size: 13px; }
+.rp-also summary { cursor: pointer; }
+.rp-also dl { margin: var(--space-8) 0 0; }
+.rp-also dt { font-weight: 600; }
+.rp-also dd { margin: 0 0 var(--space-8); overflow-wrap: anywhere; white-space: pre-wrap; color: var(--muted); }
+.rp-done { display: flex; flex-direction: column; gap: var(--space-14); }
