@@ -24,6 +24,7 @@ import { Parser, type Quad } from "n3";
 import { BACKOFFICE_URL } from "../config";
 import { authFetch } from "./auth";
 import { PublishError, send } from "./publish";
+import type { Draft } from "../workbench/previews";
 
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
 const signedIn: Fetch = (url, init) => authFetch(url, init);
@@ -342,4 +343,21 @@ export async function readRoster(collective: Collective, podRoot: string, fetchI
     console.warn("The network's roster could not be read.");
     return null;
   }
+}
+
+/**
+ * A network that signs in with no space file yet: tile A's empty description is filled from its collective's, the
+ * one written in the backoffice (docs/decisions.md, 2026-12-23). True when it was.
+ *
+ * Only a network's draft, or an empty one (which then becomes a network's: this pod holds a collective). A space
+ * being described on this pod keeps its words, and so does a description already typed. On one line, as the field.
+ */
+export function describeFromCollective(draft: Draft, read: CollectiveState | null): boolean {
+  if (!read || read.state === "none" || draft.description?.trim()) return false;
+  if (draft.kind !== "network" && Object.keys(draft).length) return false;
+  const description = read.collective.description?.replace(/\s+/g, " ").trim();
+  if (!description) return false;
+  draft.kind = "network";
+  draft.description = description;
+  return true;
 }
