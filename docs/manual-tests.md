@@ -440,6 +440,22 @@ compare with the members and the requests in the backoffice. **Expect:**
 
 **Observed:**
 
+## 18 · Join your network, on the map or not
+
+Needs maps_of_making #147 deployed (`GET /api/networks`), and #146 for the last step. Use a test space.
+
+**Do:** sign in as the space, open "Join your network". Type "repair cafe", press "Add Repair Café". **Expect:** it is
+listed as "not on the map yet"; `space.ttl` holds one more `mom:memberOf` and nothing else changed; the space's card on
+the map names it within a minute. Reload: the tile is done.
+**Do:** type a name the map doesn't have, add it, then remove both. **Expect:** the file is as before.
+**Do:** press "Ask to join Vulca". **Expect:** the backoffice opens on Vulca's invitation, or the tile says to ask them
+for their link; `space.ttl` is unchanged.
+**Do:** at 360 px wide, and with a screen reader. **Expect:** no sideways scroll; each save is announced.
+**Do:** copy the message for a named test network and register it in home under that name. **Expect:** it waits for
+approval, then the space is linked to it.
+
+**Observed:** not run yet.
+
 ## 17 · Switching WebID, and remembered accounts when signed out (solid-kit-core 0.3)
 
 Production, 1541×751, network tab open. Needs two WebIDs at two providers that both still know this browser

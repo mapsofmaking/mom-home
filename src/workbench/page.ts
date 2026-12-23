@@ -96,6 +96,7 @@ import { findPlace as geocode, shortPlace } from "./where";
 import type { Tile } from "../tree/parse";
 import { mountTool, type ToolHandle } from "./tool";
 import { mountWelcome, type WelcomeHandle } from "./welcome";
+import { mountNetworks, type NetworksDeps, type NetworksHandle } from "./networks";
 import type { Collective, CollectiveState } from "../lib/collective";
 import type { Member } from "../lib/members";
 import type { Edit, Profile, SaveResult } from "../lib/profile";
@@ -185,6 +186,8 @@ export interface PageOptions {
    * tile says it needs the pod.
    */
   welcome?: { load: () => Promise<CollectiveState>; members?: (collective: Collective) => Promise<Member[]> };
+  /** "Join your network", signed in with a pod: the networks the space's file names, and the map's list. Absent: signed out. */
+  networks?: Pick<NetworksDeps, "load" | "known" | "invitation" | "save">;
 }
 
 /** null: never set, the width decides. */
@@ -328,6 +331,9 @@ export function renderPage(root: HTMLElement, base: Tree, opts: PageOptions): Pa
   /** The welcome tile's box (#69), like the tool's: mounted once, put back where the step draws it. */
   let welcomeBox: HTMLElement | null = null;
   let welcome: WelcomeHandle | null = null;
+  /** The networks tile's box: the same. */
+  let networksBox: HTMLElement | null = null;
+  let networks: NetworksHandle | null = null;
   // Everything that outlives the markup (root and media-query listeners,
   // observers) is undone by destroy(), so a redraw never stacks a second set.
   const life = new AbortController();
@@ -447,10 +453,11 @@ export function renderPage(root: HTMLElement, base: Tree, opts: PageOptions): Pa
     // A name refused by the map is tried again once the space is changed: the button comes back, no reload (#82).
     if (publish.map === "failed" && nameTaken(publish) && fileSaw !== draftKey(opts.draft)) publish = { ...IDLE };
     if (!hours.onMap && publish.onMap) hours = { ...hours, onMap: publish.onMap };
-    step.innerHTML = renderStep(tile, { tiles: tree.tiles, states, draft: opts.draft, editing, carded, words, offers, door, selfDone, selfFailed, pod, podReady: podReady?.pod ?? null, prior: opts.priorPod ?? null, makeAnother, publish: opts.publishSpace ? publish : null, hours: opts.saveHours ? hours : null, tool: toolOpen, logo: opts.uploadLogo && opts.draft.hours?.trim() ? logo : null, move: opts.moveSpace && opts.draft.hours?.trim() && opts.draft.kind !== "network" ? move : null, welcome: !!opts.welcome, importUrl: workbench ? null : importUrl });
+    step.innerHTML = renderStep(tile, { tiles: tree.tiles, states, draft: opts.draft, editing, carded, words, offers, door, selfDone, selfFailed, pod, podReady: podReady?.pod ?? null, prior: opts.priorPod ?? null, makeAnother, publish: opts.publishSpace ? publish : null, hours: opts.saveHours ? hours : null, tool: toolOpen, logo: opts.uploadLogo && opts.draft.hours?.trim() ? logo : null, move: opts.moveSpace && opts.draft.hours?.trim() && opts.draft.kind !== "network" ? move : null, welcome: !!opts.welcome, networks: !!opts.networks && opts.draft.kind !== "network", importUrl: workbench ? null : importUrl });
     step.scrollTop = 0;
     if (tile.act === "hours" && toolOpen) placeTool(tile);
     if (tile.act === "welcome") placeWelcome(tile);
+    if (tile.act === "network") placeNetworks(tile);
     if (tile.act === "threshold" && !offersAsked) askOffers();
     // The suggested address is checked as soon as the form opens (AC2): a bad one shows before the passphrase is reached.
     const podForm = step.querySelector<HTMLFormElement>("#f-pod");
@@ -509,6 +516,32 @@ export function renderPage(root: HTMLElement, base: Tree, opts: PageOptions): Pa
       });
     }
     mount.replaceWith(welcomeBox);
+  };
+
+  const placeNetworks = (tile: Tile) => {
+    const mount = step.querySelector<HTMLElement>("#networks-mount");
+    if (!mount || !opts.networks) return;
+    if (!networksBox) {
+      networksBox = document.createElement("div");
+      networksBox.className = "wb-welcome-box";
+      networks = mountNetworks(networksBox, {
+        tile,
+        space: () => opts.draft.name ?? "",
+        ...opts.networks,
+        // The hexes say it at once, as the next sign-in reads it from the pod. Not redrawn here: the box is in use.
+        onChange: (list) => {
+          if (list.length) opts.draft.memberOf = list;
+          else delete opts.draft.memberOf;
+          if (list.length) doneHere.add(tile.id);
+          else {
+            doneHere.delete(tile.id);
+            opts.done.delete(tile.id);
+          }
+          draw();
+        },
+      });
+    }
+    mount.replaceWith(networksBox);
   };
 
   /** The draft follows what the file now says, so the other tiles' previews don't show an older space. */
@@ -1594,6 +1627,7 @@ export function renderPage(root: HTMLElement, base: Tree, opts: PageOptions): Pa
     destroy() {
       tool?.destroy();
       welcome?.destroy();
+      networks?.destroy();
       life.abort();
       clearTimeout(podTimer);
       dropAllMaps();
