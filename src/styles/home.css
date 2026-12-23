@@ -251,6 +251,10 @@
 .wb-member-copied { font-size: 12px; color: var(--muted); }
 .wb-member-copied:empty { display: none; }
 .wb-member-reach { grid-column: 1; font-size: 13px; color: var(--muted); }
+/* "Join your network": the networks to pick from, side by side, wrapping. */
+.wb-member[data-network] .wb-member-name { flex-wrap: wrap; }
+.wb-net-offers { list-style: none; margin: var(--space-10) 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-6); }
+.wb-net-offers .btn { max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: left; }
 .wb-message { display: flex; flex-direction: column; gap: var(--space-6); }
 .wb-message summary { font-size: 13px; cursor: pointer; }
 .wb-message-box { margin-top: var(--space-6); padding: var(--space-10) var(--space-14); background: var(--surface-white); border: 1.5px solid var(--rule); font-size: 13px; line-height: 1.5; display: flex; flex-direction: column; gap: var(--space-6); }

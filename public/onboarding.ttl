@@ -501,9 +501,44 @@ We'll answer your request."""@en ;
   onb:q 2 ; onb:r 0 ; onb:prio 5 ;
   onb:requiresAll :keep ; onb:needsPod true ;
   onb:act "network" ; onb:preview "network" ; onb:unlocksWord :handshake ;
-  onb:say "Name your network. I carry the request. They answer, not me."@en ;
-  onb:saidDone "Request's in their inbox. Dashed until they say yes. Solid after. Either of you can end it, any day, without asking."@en ;
-  onb:doneWhen """ASK { ?account org:memberOf ?network }  # in the profile of the space's own account, never on ?space: the one place a membership is declared (kit ADR 006 §2)""" .
+  onb:say "List every network you're part of, even one the map doesn't have yet."@en ;
+  onb:saidDone "Your file names them, so the map can link you. Take one out any day, without asking."@en ;
+  onb:uiNetNeedsPod "This one works from your space's pod: sign in to it, and it opens here."@en ;
+  onb:uiNetLoading "One moment."@en ;
+  onb:uiNetYours "Networks your file names"@en ;
+  onb:uiNetNone "None yet."@en ;
+  onb:uiNetOnMap "on the map"@en ;
+  onb:uiNetNotYet "not on the map yet"@en ;
+  onb:uiNetRemove "Remove"@en ;
+  onb:uiNetSearch "Find or add a network"@en ;
+  onb:uiNetSearchHint "Pick it if it's there. If it isn't, type its full name and add it."@en ;
+  onb:uiNetAdd "Add {name}"@en ;
+  onb:uiNetAddNew "Add “{name}”, a new name"@en ;
+  onb:uiNetAsk "Ask to join {name}"@en ;
+  onb:uiNetAskHow "{name} is on the map and answers its own requests. You ask in the backoffice, and they say yes or no."@en ;
+  onb:uiNetNoInvite "{name} is on the map, but has no open invitation yet. Ask them for their link."@en ;
+  onb:uiNetListDown "The map's list of networks can't be read right now, so nothing can be added. Try again in a moment."@en ;
+  onb:uiNetSaving "Writing it to your file."@en ;
+  onb:uiNetAdded "{name} is in your file. The map shows it once it reads your file again."@en ;
+  onb:uiNetRemoved "{name} is out of your file. The map follows once it reads your file again."@en ;
+  # A network named but not on the map: words to send it. Copy text only, MoM sends nothing (2026-11-20).
+  onb:uiNetInvite "Copy a message to invite them"@en ;
+  onb:uiNetCopied "Copied. Send it yourself."@en ;
+  onb:uiNetSee "The message you send them"@en ;
+  onb:uiNetMessage """Hello {network},
+
+{space} is on Maps of Making and says it's part of {network}. You aren't on the map yourselves yet.
+
+To add {network}, start here, choose "A network" and keep the name exactly as written above:
+{link}
+
+Maps of Making checks it's you first. The spaces that name you are then linked to you."""@en ;
+  onb:uiNetExpired "Your session ended. Sign in again, then come back here."@en ;
+  onb:uiNetConflict "Your file changed meanwhile, so nothing was written. Press again."@en ;
+  onb:uiNetUnconfirmed "The change went out, but reading it back didn't work. Reload to see what your file says."@en ;
+  onb:uiNetFailed "Your pod didn't take that. Nothing was changed. Try again in a moment."@en ;
+  onb:uiNetRetry "Try again"@en ;
+  onb:doneWhen """ASK { ?space mom:memberOf ?network }  # the space's own file, for a network with no collective to ask. One that has a collective is asked in the backoffice, which writes org:memberOf in the account's profile (kit ADR 006 §2): not read here yet""" .
 
 :event a onb:Tile ;
   onb:icon "calendar" ;
