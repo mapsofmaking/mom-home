@@ -440,7 +440,7 @@ compare with the members and the requests in the backoffice. **Expect:**
 
 **Observed:**
 
-**(d) A claim checked by hand.** Needs the map's approval list deployed. **Do:** from a zz pod, publish under the name
+**(e) A claim checked by hand.** Needs the map's approval list deployed. **Do:** from a zz pod, publish under the name
 of a space listed from the SpaceAPI directory, near its pin. **Expect:** the third step stays open ("…", not "!"), "Your
 file is safe in your pod… Maps of Making checks that it's yours", then the line that skips the wait. Approved on the
 map's side and signed in again: tile B is done. Refused, and the button pressed again: "couldn't confirm", with the
