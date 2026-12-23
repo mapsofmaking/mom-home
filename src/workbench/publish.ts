@@ -21,7 +21,7 @@ export const PUBLISH_UI_KEYS = [
   "uiStepPublic", "uiStepPublicWorking", "uiStepPublicDone", "uiStepPublicAlready", "uiPublicUnknown", "uiPublicNotPublic",
   "uiPublicBlocked", "uiPublicWider", "uiPublicNoControl", "uiPublicConflict", "uiPublicGone", "uiPublicNoWac",
   "uiStepMap", "uiStepMapWorking", "uiStepMapDone", "uiMapRefused", "uiMapNameTaken", "uiMapDown",
-  "uiMapMoveFrom", "uiMapMoveCopy", "uiMapMoveDownload", "uiMapMoveDownloadGo", "uiMapMoveNoDownload", "uiMapMoveCheck", "uiMapMoveNotYet", "uiMapMoveUnreadable", "uiMapMoveNotJson", "uiMapReviewPending", "uiMapReviewSkip", "uiMapReviewRefused", "uiOnMapLive", "uiPinLate",
+  "uiMapMoveFrom", "uiMapMoveCopy", "uiMapMoveDownload", "uiMapMoveDownloadGo", "uiMapMoveNoDownload", "uiMapMoveCheck", "uiMapMoveNotYet", "uiMapMoveUnreadable", "uiMapMoveNotJson", "uiMapReviewPending", "uiMapReviewSkip", "uiMapReviewRefused", "uiMapReviewPendingNamed", "uiMapReviewRefusedNamed", "uiOnMapLive", "uiPinLate",
   "uiFileAddress", "uiCopy", "uiCopied", "uiSeeOnMap",
 ] as const;
 export type PublishUiKey = (typeof PUBLISH_UI_KEYS)[number];
@@ -135,14 +135,16 @@ export function renderPublishPanel(tile: Tile, state: PublishState): string {
   // name_taken is not an error to fix here: said quietly, with no button (#74, #82).
   const taken = nameTaken(state);
   // A claim checked by hand: said first, on its own, so "it's waiting" isn't lost in the steps that skip the wait.
+  // No address: a network the map knows only from the spaces that name it. There is no old file to speak of.
+  const named = state.moveFrom ? "" : "Named";
   const review = taken && state.review
     ? `
-    <p class="wb-aside" id="publish-review" role="status" tabindex="-1">${esc(ui(state.review === "pending" ? "uiMapReviewPending" : "uiMapReviewRefused", { address: state.moveFrom }))}</p>`
+    <p class="wb-aside" id="publish-review" role="status" tabindex="-1">${esc(ui(`${state.review === "pending" ? "uiMapReviewPending" : "uiMapReviewRefused"}${named}`, { address: state.moveFrom }))}</p>`
     : "";
   // Only a file the map can read as JSON can carry the line; for any other, the message says what to do instead.
   if (taken && state.moveFrom && (state.moveSource === "unknown" || state.moveSource === "movable")) return `${steps}${review}${renderMove(ui, state)}`;
-  // Waiting, and the old file can't carry the line: there is nothing to do but wait.
-  if (review && state.review === "pending") return `${steps}${review}`;
+  // Waiting, and the old file can't carry the line (or there is none): there is nothing to do but wait.
+  if (review && (named || state.review === "pending")) return `${steps}${review}`;
   return `${steps}${review}
     <p class="${failed && !taken ? "hint is-error" : "wb-aside"}" id="publish-status" role="status" tabindex="-1">${esc(status)}</p>
     ${taken ? "" : `<div class="wb-form-actions"><button type="button" class="btn btn-primary wb-cta" id="publish-go"${

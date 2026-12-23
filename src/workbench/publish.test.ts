@@ -476,6 +476,16 @@ describe("on the map, and the threshold (14.4 S3, #13; AC4, AC4b)", () => {
     });
   });
 
+  it("a network that spaces already name has no old file: only where the check stands, no address and no line to add", async () => {
+    const words = keep.ui as Record<string, string>;
+    for (const [review, key] of [["pending", "uiMapReviewPendingNamed"], ["refused", "uiMapReviewRefusedNamed"]] as const) {
+      const root = open(vi.fn(async () => ok()), { putOnMap: vi.fn(async (): Promise<OnMap> => { throw new PublishError("map-name-taken", "x", 409, [], null, null, review); }) });
+      await go(root);
+      await vi.waitFor(() => expect(text(root, "#publish-review")).toBe(words[key]));
+      for (const id of ["#publish-status", "#copy-moved", "#move-check", "#publish-go"]) expect(root.querySelector(id), id).toBeNull();
+    }
+  });
+
   it("while the old file is being looked at, the move shows without the download", async () => {
     const OLD = "https://pod.example/space.json";
     let release!: (r: Response) => void;
