@@ -45,12 +45,19 @@ jobs:
           curl -fsSI http://localhost:8081/onboarding.ttl | grep -qi '^content-type: text/turtle'
           code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8081/id.jsonld)
           [ "$code" = 404 ] || { echo "/id.jsonld answered $code, not 404"; exit 1; }
+          code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8081/report.json)
+          [ "$code" = 404 ] || { echo "/report.json answered $code, not 404"; exit 1; }
       - name: with PUBLIC_URL, /id.jsonld names that origin
         run: |
           docker run -d --name inst -p 8082:80 -e PUBLIC_URL=https://home.example.org/ mom-home:ci
           sleep 2
           curl -fsSI http://localhost:8082/id.jsonld | grep -qi '^content-type: application/ld+json'
           curl -fsS http://localhost:8082/id.jsonld | grep -q '"client_id": "https://home.example.org/id.jsonld"'
+      - name: with FEEDBACK_URL and POSTHOG_KEY, /report.json holds them
+        run: |
+          docker run -d --name rep -p 8084:80 -e FEEDBACK_URL=https://feedback.example.org -e POSTHOG_KEY=phc_test mom-home:ci
+          sleep 2
+          curl -fsS http://localhost:8084/report.json | grep -q '"feedbackUrl": "https://feedback.example.org", "posthogKey": "phc_test"'
 
   staging-image:
     # The tour and the dry run as test.mapsofmaking.org serves them. Their tests run in verify.
@@ -86,7 +93,7 @@ jobs:
           set -eu
           R=ghcr.io/mapsofmaking/mom-home
           SHA=sha-${GITHUB_SHA::7}
-          docker build \
+          docker build --build-arg REVISION=${GITHUB_SHA::7} \
             --label org.opencontainers.image.source=https://github.com/${{ github.repository }} \
             --label org.opencontainers.image.revision=${{ github.sha }} \
             -t $R:$SHA -t $R:main .
