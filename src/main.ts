@@ -40,6 +40,7 @@ import { putOnMap, readPublished, type OnMap, rereadOnMap } from "./lib/onmap";
 import { saveHours } from "./lib/hours";
 import { moveSpace } from "./lib/move";
 import { loadProfile, saveProfile } from "./lib/profile";
+import { isMapId } from "./lib/map-read";
 import { makeSpacePublic, PublishError, readSpaceAt, readSpaceFile, spaceFileUrl, spaceIsPublic, writeSpaceFile } from "./lib/publish";
 import { registerSpace, spacesInPublicIndex } from "./lib/typeindex";
 import { readCollective, readRoster, type CollectiveState } from "./lib/collective";
@@ -127,6 +128,20 @@ function takeFrom(): string | null {
 }
 /** Used once: a later onboarding view (after Start over, a sign-out) must not read the invitation's file again. */
 let importFrom = takeFrom();
+/**
+ * `?space=<id>`: a listed space to fill tile A from, from the map card's "Register this space". Taken off the
+ * address at once, and used once, like `?from=`.
+ */
+function takeSpace(): string | null {
+  const params = new URLSearchParams(location.search);
+  const id = params.get("space");
+  if (id === null) return null;
+  params.delete("space");
+  const rest = params.toString();
+  history.replaceState(null, "", location.pathname + (rest ? `?${rest}` : "") + location.hash);
+  return isMapId(id) ? id : null;
+}
+let fromMap = takeSpace();
 /** The hex panel's fold, one state for the page (page.ts). Signed in, S6 keeps it in settings/mom-home.ttl. */
 const fold: FoldState = { folded: null };
 
@@ -151,6 +166,11 @@ function renderOnboardingView(): void {
     importFrom: (() => {
       const once = importFrom;
       importFrom = null;
+      return once;
+    })(),
+    fromMap: (() => {
+      const once = fromMap;
+      fromMap = null;
       return once;
     })(),
     onDraft: keepDraft,

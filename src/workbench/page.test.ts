@@ -448,3 +448,48 @@ describe("the header's account menu (solid-kit-core's <solid-account>)", () => {
     root.remove();
   });
 });
+
+describe("tile A from the map's record (?space=)", () => {
+  const record = () => ({ draft: { name: "Theirs", city: "Gent", lat: "51.05", lon: "3.72", country: "BE", place: "Gent", pinFrom: "file", filledFrom: "map" } as Draft, notCarried: [] });
+  const mount = (over: Partial<PageOptions>) => {
+    const root = document.createElement("div");
+    document.body.append(root);
+    const opts = { ...options("onboarding"), fromMap: "theirs", readMap: vi.fn(async (_id: string) => record()), ...over };
+    renderPage(root, tree, opts);
+    return { root, opts };
+  };
+
+  it("nothing typed: fills the form, and says to keep the name where it can be seen", async () => {
+    const { root, opts } = mount({});
+    await vi.waitFor(() => expect(root.querySelector<HTMLInputElement>("#f-name")!.value).toBe("Theirs"));
+    expect(opts.readMap).toHaveBeenCalledWith("theirs");
+    expect(root.querySelector<HTMLElement>("#import")!.hidden).toBe(false);
+    expect(root.querySelector("#import-status")!.textContent).toContain("Keep the name");
+    root.remove();
+  });
+
+  it("a draft of this browser's own: asks first; Keep it keeps it, Replace it takes the map's", async () => {
+    for (const [button, name] of [["#import-keep", "Mine"], ["#import-replace", "Theirs"]]) {
+      const { root, opts } = mount({ draft: { name: "Mine" } });
+      await vi.waitFor(() => expect(root.querySelector<HTMLElement>("#import-confirm")!.hidden).toBe(false));
+      expect(root.querySelector("#import-confirm-q")!.textContent).toContain("what the map has");
+      expect(opts.draft.name).toBe("Mine");
+      root.querySelector<HTMLButtonElement>(button)!.click();
+      expect(opts.draft.name).toBe(name);
+      root.remove();
+    }
+  });
+
+  it("not a listed space: says so and leaves the form empty", async () => {
+    const { root, opts } = mount({ readMap: async () => ({ problem: "not-listed" as const }) });
+    await vi.waitFor(() => expect(root.querySelector("#import-status")!.textContent).toContain("no unclaimed space"));
+    expect(opts.draft).toEqual({});
+    root.remove();
+  });
+
+  it("signed in, nothing is read: tile A is the pod's", () => {
+    const readMap = vi.fn();
+    renderPage(document.createElement("div"), tree, { ...options("workbench"), fromMap: "theirs", readMap });
+    expect(readMap).not.toHaveBeenCalled();
+  });
+});

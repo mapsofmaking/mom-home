@@ -65,6 +65,7 @@ import {
 } from "./describe";
 import { locate, meterInto, pickArea, pickAreaAsTyped, pinByHand, pinned, unpin } from "./where";
 import { readSpaceFile, type ReadOutcome } from "../lib/spaceapi-read";
+import { readMapSpace, type MapReadOutcome } from "../lib/map-read";
 import { renderHexRow } from "./hexrow";
 import { renderHexView } from "./hexview";
 import type { Draft } from "./previews";
@@ -110,6 +111,13 @@ export interface PageOptions {
   importFrom?: string | null;
   /** Reads a file through the map (#73); the app uses lib/spaceapi-read.ts, tests pass their own. */
   readFile?: (url: string) => Promise<ReadOutcome>;
+  /**
+   * Signed out, opened with `?space=<id>` (the map card's "Register this space"): tile A fills from the map's record.
+   * A draft of this browser's own is never replaced unasked.
+   */
+  fromMap?: string | null;
+  /** Reads the map's record; the app uses lib/map-read.ts, tests pass their own. */
+  readMap?: (id: string) => Promise<MapReadOutcome>;
   /** Signed in: the name the account menu shows (who.ts). */
   who?: string;
   /** Signed in: the WebID, for the account menu. Without it the menu is drawn signed out. */
@@ -685,6 +693,42 @@ export function renderPage(root: HTMLElement, base: Tree, opts: PageOptions): Pa
     }
     applyImport(out.draft);
   };
+  /** The import line's place, shown for what the map answered: the line itself (a file's address) is not part of it. */
+  const mapLine = (text: string): void => {
+    const line = step.querySelector<HTMLElement>("#import");
+    const status = step.querySelector<HTMLElement>("#import-status");
+    if (!line || !status) return;
+    line.hidden = false;
+    status.textContent = text;
+  };
+  /** `?space=<id>`: the same path as a file's, from the map's record. */
+  const runFromMap = async (id: string): Promise<void> => {
+    importing = true;
+    const stop = meterInto(mapLine, words.ui("uiMapReading"));
+    let out: MapReadOutcome;
+    try {
+      out = await (opts.readMap ?? readMapSpace)(id);
+    } finally {
+      stop();
+      importing = false;
+    }
+    if (!step.querySelector("#f-describe")) return; // the page moved on meanwhile
+    if ("problem" in out) {
+      mapLine(words.ui(out.problem === "not-listed" ? "uiMapNotListed" : "uiImportUnavailable"));
+      return;
+    }
+    if (!Object.keys(opts.draft).length) {
+      applyImport(out.draft);
+      return;
+    }
+    pendingImport = out.draft;
+    mapLine("");
+    const open = step.querySelector<HTMLElement>("#import-open");
+    if (open) open.hidden = true;
+    step.querySelector<HTMLElement>("#import-confirm-q")!.textContent = words.ui("uiMapReplaceAsk");
+    step.querySelector<HTMLElement>("#import-confirm")!.hidden = false;
+    step.querySelector<HTMLElement>("#import-replace")!.focus();
+  };
   /** A file read and not yet applied, waiting for "Replace it". */
   let pendingImport: Draft | null = null;
   const applyImport = (next: Draft): void => {
@@ -695,9 +739,15 @@ export function renderPage(root: HTMLElement, base: Tree, opts: PageOptions): Pa
     // Read: the line goes (the form now holds the file; Start over brings it back).
     importUrl = "";
     draw();
-    const done = words.ui("uiImportDone");
+    const fromMap = next.filledFrom === "map";
+    const done = words.ui(fromMap ? "uiMapDone" : "uiImportDone");
     const el = step.querySelector<HTMLElement>("#import-status");
     if (el) el.textContent = done;
+    if (fromMap) {
+      // Seen, not only announced: the name is what makes it the same space on the map.
+      mapLine(done);
+      step.querySelector<HTMLElement>("#import-open")!.hidden = true;
+    }
     step.querySelector<HTMLInputElement>("#f-name")?.focus();
     announce(done);
   };
@@ -724,6 +774,7 @@ export function renderPage(root: HTMLElement, base: Tree, opts: PageOptions): Pa
   }
   // Opened with `?from=<url>` and nothing typed in this browser: read it now (what was typed here is newer).
   if (resumed && !workbench && opts.importFrom && !Object.keys(opts.draft).length) void runImport(resumed);
+  else if (resumed && !workbench && opts.fromMap && !opts.importFrom) void runFromMap(opts.fromMap);
   step.addEventListener("keydown", (event) => {
     const form = describeForm(event);
     if (!form) return;
@@ -834,7 +885,10 @@ export function renderPage(root: HTMLElement, base: Tree, opts: PageOptions): Pa
       const ask = step.querySelector<HTMLElement>("#import-confirm");
       if (ask) ask.hidden = true;
       if (target.id === "import-replace" && next) applyImport(next);
-      else step.querySelector<HTMLInputElement>("#f-import")?.focus();
+      else if (next?.filledFrom === "map") {
+        step.querySelector<HTMLElement>("#import")!.hidden = true;
+        step.querySelector<HTMLInputElement>("#f-name")?.focus();
+      } else step.querySelector<HTMLInputElement>("#f-import")?.focus();
       return;
     }
     if (target.id === "from-file-drop") {
