@@ -17,9 +17,10 @@ of what the coordinator can do next. Planned as Epic 14 in
   another vertical forks the app by swapping that file.
 - **The pod is the map.** A tile's state is read from the space's pod, never
   stored as progress.
-- **Sign-in from solid-kit-core 0.3.2** (kit ADR 015, superseding ADR 004):
-  sign-in, switching WebID and the account menu (`<solid-account>`) are a
-  versioned package, pinned in `package.json`. **The rest is copied from
+- **Sign-in and conditional saves from solid-kit-core 0.4.0** (kit ADR 015, superseding ADR 004):
+  sign-in, switching WebID, the account menu (`<solid-account>`) and saving a
+  document only if nobody changed it meanwhile are a versioned package, pinned
+  in `package.json`. **The rest is copied from
   solid-kit at `f880797`**: only the code that is not protocol. Every
   divergence from the kit is a diff against that commit. The ecosystem
   map is the kit's [atlas](https://github.com/nicolasdb/solid-kit/blob/f880797/docs/atlas.md); the kit's ADRs are
@@ -114,7 +115,10 @@ screen that uses them means the same visual thing by them.
   domain-free; apps use `@inrupt/solid-client` directly with `authFetch`. There
   is no generic read/write wrapper because no two apps wanted the same one.
 - `src/lib/conditional.ts` — for documents something *else* also writes. If the
-  app is the only writer, plain solid-client calls are simpler and enough.
+  app is the only writer, plain solid-client calls are simpler and enough. No
+  logic of its own: it gives solid-kit-core's `createConditional` the app's
+  `authFetch`; fixes land there, with their tests. Without an ETag from the
+  server nothing is saved (`no-etag`).
 - `src/lib/read.ts` — `readTurtle` for what a screen *shows*: revalidates with
   `If-None-Match`, 304 hands back the copy kept in memory; `forgetReads()` at
   sign-out. Not a generic wrapper: writes never use it. Why, and the two

@@ -14,8 +14,9 @@ are in `_bmad-output/implementation-artifacts/14-*.md`. The rules for where
 each tile sits are in maps_of_making's
 [`docs/explanation/home-hex-view.md`](https://github.com/mapsofmaking/maps_of_making/blob/mom-vps/docs/explanation/home-hex-view.md).
 
-**Kit version:** sign-in, switching WebID and the account menu come from
-[`solid-kit-core`](https://github.com/nicolasdb/solid-kit-core) 0.3.2
+**Kit version:** sign-in, switching WebID, the account menu, and saving a pod
+document only if nobody changed it meanwhile come from
+[`solid-kit-core`](https://github.com/nicolasdb/solid-kit-core) 0.4.0
 (kit ADR 015, superseding ADR 004), pinned by its release URL in
 `package.json`. The rest, the code that is not protocol, is copied from
 [`solid-kit`](https://github.com/nicolasdb/solid-kit) at `f880797`. Every
