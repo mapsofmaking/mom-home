@@ -195,6 +195,27 @@ export async function readSpaceAt(fileUrl: string, fetchImpl: Fetch = (url, init
   return { url, space: `${url}#space`, draft, text };
 }
 
+/**
+ * The space, wherever the pod holds it: each address its Type Index gave, in turn, then the pod root's space.ttl, so
+ * a stale entry never hides a space that is there. `unread`: no space came back, and at least one file could not be
+ * read (a 500, not Turtle): that is not "no space yet", whichever address it was at. A 404 is. A refused session
+ * throws (`expired`).
+ */
+export async function findSpace(listed: readonly string[], podRoot: string, fetchImpl?: Fetch): Promise<{ found: SpaceRead | null; unread: boolean }> {
+  let unread = false;
+  for (const at of [...listed, spaceFileUrl(podRoot)]) {
+    try {
+      const found = await readSpaceAt(at, fetchImpl);
+      if (found) return { found, unread: false };
+    } catch (err) {
+      if (err instanceof PublishError && err.code === "expired") throw err;
+      unread = true;
+      console.warn("Could not read the space's file:", at, err);
+    }
+  }
+  return { found: null, unread };
+}
+
 export interface PublicResult {
   /** made-public: public Read added now. already-public: it was there, nothing written. */
   status: "made-public" | "already-public";

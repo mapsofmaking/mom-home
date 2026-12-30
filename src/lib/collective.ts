@@ -345,6 +345,10 @@ export async function readRoster(collective: Collective, podRoot: string, fetchI
   }
 }
 
+/** The description written in the backoffice, on one line as tile A's field; "" when there is none. */
+export const collectiveDescription = (read: CollectiveState | null): string =>
+  !read || read.state === "none" ? "" : (read.collective.description?.replace(/\s+/g, " ").trim() ?? "");
+
 /**
  * A network that signs in with no space file yet: tile A's empty description is filled from its collective's, the
  * one written in the backoffice (docs/decisions.md, 2026-12-23). True when it was.
@@ -353,9 +357,9 @@ export async function readRoster(collective: Collective, podRoot: string, fetchI
  * being described on this pod keeps its words, and so does a description already typed. On one line, as the field.
  */
 export function describeFromCollective(draft: Draft, read: CollectiveState | null): boolean {
-  if (!read || read.state === "none" || draft.description?.trim()) return false;
+  if (draft.description?.trim()) return false;
   if (draft.kind !== "network" && Object.keys(draft).length) return false;
-  const description = read.collective.description?.replace(/\s+/g, " ").trim();
+  const description = collectiveDescription(read);
   if (!description) return false;
   draft.kind = "network";
   draft.description = description;

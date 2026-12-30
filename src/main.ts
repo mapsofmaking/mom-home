@@ -41,9 +41,9 @@ import { saveHours } from "./lib/hours";
 import { moveSpace } from "./lib/move";
 import { loadProfile, saveProfile } from "./lib/profile";
 import { isMapId } from "./lib/map-read";
-import { makeSpacePublic, PublishError, readSpaceAt, readSpaceFile, spaceFileUrl, spaceIsPublic, writeSpaceFile } from "./lib/publish";
+import { findSpace, makeSpacePublic, PublishError, spaceFileUrl, spaceIsPublic, writeSpaceFile } from "./lib/publish";
 import { registerSpace, spacesInPublicIndex } from "./lib/typeindex";
-import { describeFromCollective, readCollective, readRoster, type CollectiveState } from "./lib/collective";
+import { collectiveDescription, describeFromCollective, readCollective, readRoster, type CollectiveState } from "./lib/collective";
 import { markMembers, readMembers } from "./lib/members";
 import { forKind } from "./tree/kind";
 import type { Draft } from "./workbench/previews";
@@ -213,7 +213,7 @@ function keepReadme(podRoot: string): Promise<void> {
 
 function renderWorkbenchView(
   name: string,
-  pod: { webId: string; root: string; done: Set<string>; settings: HomeSettings; published?: { fileUrl: string; onMap: OnMap } | null; onPod?: { fileUrl: string; open: boolean } | null; spaceText?: string | null } | null = null,
+  pod: { webId: string; root: string; done: Set<string>; settings: HomeSettings; published?: { fileUrl: string; onMap: OnMap } | null; onPod?: { fileUrl: string; open: boolean } | null; spaceText?: string | null; networkDescription?: string } | null = null,
   podReady: PodMade | null = null
 ): void {
   const wbFold: FoldState = pod ? { folded: pod.settings.folded } : fold;
@@ -227,6 +227,7 @@ function renderWorkbenchView(
     done: pod ? pod.done : import.meta.env.DEV ? new Set(done) : new Set(),
     // The description typed signed out stays in this browser until 14.4 writes it to the pod: it is not lost at sign-in.
     draft,
+    networkDescription: pod?.networkDescription,
     fold: wbFold,
     podReady,
     // Signed in with a pod: tile B puts the space on the map (Story 14.4). Without a pod (the dev preview) there is nothing to write to.
@@ -428,23 +429,7 @@ async function main(): Promise<void> {
     // Where the space is: the pod's public Type Index first (#14), each entry in turn, then the pod root's
     // space.ttl: a stale entry never hides a space that is there.
     const listed = await spacesInPublicIndex(webId, root).catch(() => [] as string[]);
-    const firstReadable = async () => {
-      for (const at of listed) {
-        const read = await readSpaceAt(at).catch((err) => {
-          if (err instanceof PublishError && err.code === "expired") throw err;
-          return null;
-        });
-        if (read) return read;
-      }
-      return readSpaceFile(root);
-    };
-    let unread = false;
-    const found = await firstReadable().catch((err) => {
-      if (err instanceof PublishError && err.code === "expired") throw err;
-      unread = true;
-      console.warn("Could not read space.ttl:", err);
-      return null;
-    });
+    const { found, unread } = await findSpace(listed, root);
     if (found) {
       for (const k of Object.keys(draft)) delete (draft as Record<string, unknown>)[k];
       Object.assign(draft, found.draft);
@@ -472,6 +457,7 @@ async function main(): Promise<void> {
       : null;
     // A file that is there and can't be read is not "no space yet": its own description may be in it.
     if (noSpaceYet) describeFromCollective(draft, collective);
+    const networkDescription = noSpaceYet ? collectiveDescription(collective) : "";
     // Settings that can't be read cost the remembered fold, not the page.
     const [name, doneOnPod, settings] = await Promise.all([
       displayName(webId),
@@ -486,7 +472,7 @@ async function main(): Promise<void> {
     // Just made in this tab (14.3 AC6): tile B says the pod is ready, once.
     // The one-shot "pod ready" panel is for an empty pod: once the space file is there, the pod speaks for itself.
     const made = takePodMade(webId);
-    renderWorkbenchView(name, { webId, root, done: doneOnPod, settings, published: published && found ? { fileUrl: found.url, onMap: published } : null, onPod: found && !published && found.url === spaceFileUrl(root) ? { fileUrl: found.url, open: readable } : null, spaceText: found?.text ?? null }, found ? null : made);
+    renderWorkbenchView(name, { webId, root, done: doneOnPod, settings, published: published && found ? { fileUrl: found.url, onMap: published } : null, onPod: found && !published && found.url === spaceFileUrl(root) ? { fileUrl: found.url, open: readable } : null, spaceText: found?.text ?? null, networkDescription }, found ? null : made);
   } catch (err) {
     renderErrorView(webId, err);
   }

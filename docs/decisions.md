@@ -13,6 +13,7 @@ Kit-level decisions (Solid, ACLs, sign-in) are ADRs in the kit repo; this file o
   else `config.ttl` on a 404) is the reference; `space.ttl` holds a copy, which the map reads. When a network
   signs in and its pod has no space file yet, tile A's empty description is filled from the collective's and stays
   editable. Typed words are never replaced; a file that is missing or can't be read leaves the field empty.
+  Picking "A space" takes the filled text out again, unless it was edited: it describes the network.
   Two limits: a network that describes itself before its collective is set up (the usual order since 2026-12-16)
   finds the field empty, and a later change in the backoffice doesn't reach a `space.ttl` already written.
 

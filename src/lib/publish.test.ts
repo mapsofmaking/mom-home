@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("./auth", () => ({ authFetch: vi.fn() }));
 import { authFetch } from "./auth";
-import { makeSpacePublic, PublishError, readSpaceFile, spaceFileUrl, spaceIsPublic, writeSpaceFile } from "./publish";
+import { findSpace, makeSpacePublic, PublishError, readSpaceFile, spaceFileUrl, spaceIsPublic, writeSpaceFile } from "./publish";
 import { spaceFile } from "./spacefile";
 
 const POD = "https://weld-done.pod.example/";
@@ -107,6 +107,27 @@ describe("writeSpaceFile (14.4 AC2, AC5)", () => {
     const r = await writeSpaceFile(POD, { ...draft, website: "javascript:alert(1)" }, pod);
     expect(r.dropped).toEqual(["website"]);
     expect(held).not.toContain("javascript");
+  });
+});
+
+describe("findSpace: the Type Index's addresses, then the pod root", () => {
+  const LISTED = POD + "about/space.ttl";
+  const SPACE = '@prefix schema: <https://schema.org/> . <#space> a <https://mapsofmaking.org/ns/mom#Space> ; schema:name "Weld Done" .';
+  const at = (files: Record<string, () => Response>) => async (url: string) => files[url]?.() ?? new Response("", { status: 404 });
+
+  it("a listed file that can't be read is unread, not \"no space yet\", even with nothing at the root", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    for (const broken of [() => new Response("", { status: 500 }), () => new Response("<html> nope")]) {
+      expect(await findSpace([LISTED], POD, at({ [LISTED]: broken }))).toEqual({ found: null, unread: true });
+      // The space at the root still shows.
+      expect((await findSpace([LISTED], POD, at({ [LISTED]: broken, [spaceFileUrl(POD)]: () => new Response(SPACE) }))).found?.draft.name).toBe("Weld Done");
+    }
+    warn.mockRestore();
+  });
+
+  it("nothing anywhere, a stale entry included, is no space yet; a refused session is thrown", async () => {
+    expect(await findSpace([LISTED], POD, at({}))).toEqual({ found: null, unread: false });
+    await expect(findSpace([LISTED], POD, at({ [LISTED]: () => new Response("", { status: 401 }) }))).rejects.toMatchObject({ code: "expired" });
   });
 });
 
