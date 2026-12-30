@@ -386,6 +386,8 @@ describe("makePublic keeps what reaches the file from higher up", () => {
     await expect(run()).rejects.toMatchObject({ code: "rules-wider" });
     docs.set(POD + "a/.acl", own + grant("acl:agentGroup <https://g.example/#us>", "acl:Read"));
     await expect(run()).rejects.toMatchObject({ code: "rules-unknown" });
+    docs.set(POD + "a/.acl", own + grant(`acl:agent "${FRIEND}"`, "acl:Read, acl:Write")); // in quotes: nobody, on the server
+    await expect(run()).rejects.toMatchObject({ code: "rules-unknown" });
     docs.clear(); // no rules anywhere: never guess that nobody else had access
     await expect(run()).rejects.toMatchObject({ code: "rules-unknown" });
     expect(written).toEqual([]);
