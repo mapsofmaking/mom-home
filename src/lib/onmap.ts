@@ -99,11 +99,13 @@ export async function registerOnMap(fileUrl: string, fetchImpl: Fetch = (u, i) =
   // 409 (map #85): a name the map holds from another address (it says which, `replaces`), or a move it can't
   // prove yet; any other 409 is the map saying no, never the map being down.
   if (res.status === 409) {
-    const said = (await res.json().catch(() => null)) as { detail?: { error?: unknown; replaces?: unknown } } | null;
+    const said = (await res.json().catch(() => null)) as { detail?: { error?: unknown; replaces?: unknown; review?: unknown } } | null;
     const error = said?.detail?.error;
     if (error === "name_taken") {
       const from = webAddress(said?.detail?.replaces);
-      throw new PublishError("map-name-taken", "The map holds a space of that name from another address (409 name_taken).", 409, [], null, from);
+      const asked = said?.detail?.review;
+      const review = asked === "pending" || asked === "refused" ? asked : null;
+      throw new PublishError("map-name-taken", "The map holds a space of that name from another address (409 name_taken).", 409, [], null, from, review);
     }
     if (replaces && typeof error === "string" && MOVE_UNPROVEN.has(error)) {
       throw new PublishError("map-move-unproven", `The map can't prove the move yet (409 ${error}).`, 409, [], null, replaces);
