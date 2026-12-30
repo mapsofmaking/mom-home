@@ -6,6 +6,17 @@ itself is tracked in issues and on the `mapsofmaking` org project; older story f
 
 Kit-level decisions (Solid, ACLs, sign-in) are ADRs in the kit repo; this file only records home's own.
 
+## 2026-12-23
+
+- **"Join your network" takes every network a space is part of, on the map or not** (Jason). A network the map only
+  knows by name (Fab Lab Network, FabTafel, RFB, Repair Café, Ziezo), or doesn't know, is named in the space's own
+  file, `mom:memberOf <urn:mak:network/slug>`: it has no collective to ask. One with its own file on the map (Vulca,
+  MaakBib) is asked through its invitation in the backoffice, which writes `org:memberOf` in the account's profile;
+  home writes nothing for it. People pick from the map's list (`GET /api/networks`) before they can add a name, and
+  nothing can be added while that list can't be read: otherwise one network becomes two. For a network not on the map
+  yet, the tile offers a message to copy, never one we send (2026-11-20 below). The tile is done when the file names
+  a network; a request made only in the backoffice isn't read here yet.
+
 ## 2026-12-16
 
 - **Setting a network up as a collective is a service, not a button** (Nicolas; amends the entry of 2026-12-15

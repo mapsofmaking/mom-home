@@ -56,6 +56,8 @@ export interface StepContext {
   move?: MoveState | null;
   /** Signed in with a pod: the welcome tile (#69) is mounted by the page into `#welcome-mount`. Absent: signed out. */
   welcome?: boolean;
+  /** Signed in with the space on the pod: the networks tile is mounted by the page into `#networks-mount`. Absent: signed out, or a network. */
+  networks?: boolean;
   /** Signed out: tile A offers to start from a file (#73), with this address in the box ("" none). null: not offered. */
   importUrl?: string | null;
 }
@@ -158,6 +160,14 @@ function openStep(tile: Tile, state: TileState, ctx: StepContext): string {
     <div class="wb-step-head"><h2 class="wb-step-title" tabindex="-1">${esc(tile.title)}</h2></div>
     ${bernard(tile.lines.say)}
     <p class="wb-aside">${esc(tile.ui.uiWelcomeNeedsPod ?? "")}</p>`;
+  }
+  // "Join your network" is real for a space signed in with its pod (networks.ts). A network keeps the preview.
+  if (tile.act === "network" && ctx.networks) return `<div id="networks-mount"></div>`;
+  if (tile.act === "network" && ctx.draft.kind !== "network") {
+    return `
+    <div class="wb-step-head"><h2 class="wb-step-title" tabindex="-1">${esc(tile.title)}</h2></div>
+    ${bernard(tile.lines.say)}
+    <p class="wb-aside">${esc(tile.ui.uiNetNeedsPod ?? "")}</p>`;
   }
   // Done, tile B keeps showing what it showed (below): 14.4 writes the file and gives it its own "done" view.
   // Signed in with a pod: there is nothing to choose any more, only to put on the map (14.4).

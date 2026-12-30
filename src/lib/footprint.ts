@@ -40,7 +40,7 @@ export const FOOTPRINT: readonly FootprintMark[] = [
     kind: "own",
     where: "space.ttl",
     what: "your space's file: what the map shows about it (home changes the lines you edit in the tool, hours and logo lines, and its address with the pin when it moves)",
-    writtenBy: ["lib/publish.ts:writeSpaceFile", "lib/hours.ts:changeStatement", "lib/move.ts:moveSpace", "lib/profile.ts:saveProfile"],
+    writtenBy: ["lib/publish.ts:writeSpaceFile", "lib/hours.ts:changeStatement", "lib/move.ts:moveSpace", "lib/profile.ts:saveProfile", "lib/networks.ts:setMembership"],
   },
   {
     id: "space-acl",

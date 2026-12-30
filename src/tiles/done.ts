@@ -71,7 +71,9 @@ export const DONE_CHECKS: Readonly<Record<string, DoneCheck>> = {
   change: async (ctx) => ctx.space !== null && !!ctx.spaceData?.hours?.trim(),
   // welcome, "Welcome your members" (#69): the collective's file parses and is public, its roster and inbox exist.
   welcome: async (ctx) => ctx.collective?.state === "done",
-  join: notYet, // → its story: org:memberOf a network
+  // join, "Join your network": the space's file names one. A request made in the backoffice (org:memberOf in the
+  // account's profile) isn't read here yet. A network's own membership of another isn't one of a space.
+  join: async (ctx) => ctx.space !== null && ctx.spaceData?.kind !== "network" && !!ctx.spaceData?.memberOf?.length,
   event: notYet,
   answer: notYet,
   second: notYet,

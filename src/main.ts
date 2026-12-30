@@ -36,7 +36,7 @@ import { makeDraftStore } from "./lib/draft";
 import { draftFromStore } from "./lib/spacefile";
 import { hasForwarded, readForwarded } from "./lib/forwarded";
 import { clearPodMade, peekPodMade, takePodMade, type PodMade } from "./lib/handoff";
-import { putOnMap, readPublished, type OnMap, rereadOnMap } from "./lib/onmap";
+import { putOnMap, readPublished, registerOnMap, type OnMap, rereadOnMap } from "./lib/onmap";
 import { saveHours } from "./lib/hours";
 import { moveSpace } from "./lib/move";
 import { loadProfile, saveProfile } from "./lib/profile";
@@ -45,6 +45,7 @@ import { makeSpacePublic, PublishError, readSpaceAt, readSpaceFile, spaceFileUrl
 import { registerSpace, spacesInPublicIndex } from "./lib/typeindex";
 import { readCollective, readRoster, type CollectiveState } from "./lib/collective";
 import { markMembers, readMembers } from "./lib/members";
+import { invitationOf, readMemberships, readNetworks, setMembership } from "./lib/networks";
 import { forKind } from "./tree/kind";
 import type { Draft } from "./workbench/previews";
 import type { Tree } from "./tree/parse";
@@ -264,6 +265,20 @@ function renderWorkbenchView(
           load: () => readCollective(pod.root),
           // #74: the spaces the map counts as members, by the network's own file address; then who the roster lists.
           members: async (collective) => markMembers(await readMembers(spaceFileUrl(pod.root)), () => readRoster(collective, pod.root)),
+        }
+      : undefined,
+    // "Join your network": named in the space's file, then the map reads the file again (registering a known address
+    // re-reads it in place). A map that doesn't answer reads it at its next tick: said in the console only.
+    networks: pod
+      ? {
+          load: () => readMemberships(spaceFileUrl(pod.root)),
+          known: () => readNetworks(),
+          invitation: (network) => invitationOf(network),
+          save: async (network, member) => {
+            const now = await setMembership(spaceFileUrl(pod.root), network, member);
+            void registerOnMap(spaceFileUrl(pod.root)).catch((err) => console.warn("The map reads the networks at its next pass:", err));
+            return now;
+          },
         }
       : undefined,
     // The file as the pod held it at sign-in: tile C shows it before the first change (C1).

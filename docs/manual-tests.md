@@ -485,6 +485,22 @@ with that WebID already checked: one click to continue.
 - (e) not yet run here; the same behaviour passed on the backoffice's dev copy against `pod.nicolasdb.eu`, 9 Dec 2026.
 - (f) not yet run here (live on core 0.3.2 since 9 Dec, `da2ab94`); passed on the backoffice's dev copy, 9 Dec 2026.
 
+## 18 · Join your network, on the map or not
+
+Needs maps_of_making #147 deployed (`GET /api/networks`), and #146 for the last step. Use a test space.
+
+**Do:** sign in as the space, open "Join your network". Type "repair cafe", press "Add Repair Café". **Expect:** it is
+listed as "not on the map yet"; `space.ttl` holds one more `mom:memberOf` and nothing else changed; the space's card on
+the map names it within a minute. Reload: the tile is done.
+**Do:** type a name the map doesn't have, add it, then remove both. **Expect:** the file is as before.
+**Do:** press "Ask to join Vulca". **Expect:** the backoffice opens on Vulca's invitation, or the tile says to ask them
+for their link; `space.ttl` is unchanged.
+**Do:** at 360 px wide, and with a screen reader. **Expect:** no sideways scroll; each save is announced.
+**Do:** copy the message for a named test network and register it in home under that name. **Expect:** it waits for
+approval, then the space is linked to it.
+
+**Observed:** not run yet.
+
 ## UX review
 
 Not machine-checkable. Answer these per release, about whatever screens the app

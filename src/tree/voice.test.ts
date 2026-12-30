@@ -15,6 +15,7 @@ import { LOGO_UI_KEYS } from "../workbench/logo";
 import { MOVE_UI_KEYS } from "../workbench/move";
 import { PROFILE_UI_KEYS } from "../workbench/tool";
 import { WELCOME_UI_KEYS } from "../workbench/welcome";
+import { NETWORKS_UI_KEYS } from "../workbench/networks";
 
 /** What tile B shows signed out and signed in: every line it uses is in the tree, and nothing else is. */
 const TILE_B_KEYS: readonly string[] = [...THRESHOLD_UI_KEYS, ...PUBLISH_UI_KEYS];
@@ -88,6 +89,13 @@ describe("the tree's words (14.2 AC8)", () => {
     expect(keys.filter((k) => !(k in welcomeTile.ui))).toEqual([]);
     expect(Object.keys(welcomeTile.ui).filter((k) => !keys.includes(k))).toEqual([]);
     expect(Object.keys(welcomeTile.lines).sort()).toEqual(["saidDone", "say"]);
+  });
+
+  it("has every line the networks tile shows, and nothing it no longer uses", () => {
+    const join_ = tree.tiles.find((t) => t.act === "network")!;
+    const keys: readonly string[] = [...NETWORKS_UI_KEYS];
+    expect(keys.filter((k) => !(k in join_.ui))).toEqual([]);
+    expect(Object.keys(join_.ui).filter((k) => !keys.includes(k))).toEqual([]);
   });
 
   // A network's variant is the space's line said differently: the key sets above lock the space's lines, and a
