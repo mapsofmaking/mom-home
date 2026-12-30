@@ -1085,7 +1085,7 @@ export function renderPage(root: HTMLElement, base: Tree, opts: PageOptions): Pa
       const voice = step.querySelector<HTMLElement>(".bernard-voice");
       if (lead && voice) voice.textContent = `— ${lead}`;
       const finished = publish.file === "done" && publish.pub === "done";
-      if (focus) box.querySelector<HTMLElement>(finished ? "#publish-status" : "#publish-go")?.focus();
+      if (focus) box.querySelector<HTMLElement>(finished ? "#publish-review, #publish-status" : "#publish-go")?.focus();
     };
     // All the steps or none: a panel that could end early would claim what didn't happen.
     if (publishing || !opts.publishSpace || !opts.makePublic || !opts.putOnMap) return;
@@ -1098,7 +1098,7 @@ export function renderPage(root: HTMLElement, base: Tree, opts: PageOptions): Pa
       // The map's own failures: its silence is not the pod's.
       if (stepName === "map") {
         // name_taken with the old address (#87): the move, from that file; without it, the quiet line as before.
-        if (e.code === "map-name-taken" && e.moveFrom) return ui("uiMapMoveFrom", { address: e.moveFrom });
+        if (e.code === "map-name-taken" && e.moveFrom) return ui(e.review === "pending" ? "uiMapReviewSkip" : "uiMapMoveFrom", { address: e.moveFrom });
         if (e.code === "map-move-unproven") return ui("uiMapMoveNotYet", { address: e.moveFrom ?? "" });
         return ui(e.code === "map-name-taken" ? "uiMapNameTaken" : e.code === "map-refused" ? "uiMapRefused" : "uiMapDown");
       }
@@ -1174,7 +1174,9 @@ export function renderPage(root: HTMLElement, base: Tree, opts: PageOptions): Pa
         arrived = true;
       } catch (err) {
         const e = asError(err);
-        publish = { ...publish, map: "failed", message: say(e, "map"), failedCode: e.code, moveFrom: e.moveFrom ?? "", moveSource: "unknown" };
+        publish = { ...publish, map: "failed", message: say(e, "map"), failedCode: e.code, moveFrom: e.moveFrom ?? "", moveSource: "unknown",
+          // "Check again" before the line is there doesn't end the wait: that answer says nothing of the check.
+          review: e.code === "map-move-unproven" ? publish.review : e.review };
         // The old file must be readable JSON for the move to work: look once, then offer it or say what else to do.
         if (e.code === "map-name-taken" && e.moveFrom) {
           paint();
