@@ -9,10 +9,14 @@
  * - a press is sent as our own name for the control and the step, never its text: a space's page shows names,
  *   addresses, a WebID;
  * - no session recording: the screen can show a network's private members (docs/decisions.md, 2026-12-15);
- * - no profile, no WebID, no email; addresses lose their sign-in values before they go.
+ * - no profile, no WebID, no email; addresses go without their query;
+ * - nothing about a report, and no id of ours in one: a report carries an email and a WebID, so either would put a
+ *   name on every earlier visit from this browser.
+ *
+ * PostHog adds the browser, device, screen size, language, time zone and referring site by itself: words.ts says so
+ * in the question.
  */
 import type { PostHog } from "posthog-js/dist/module.no-external";
-import { cleanUrl } from "./errors";
 
 /** The EU servers, said to the person in words.ts: change both together. */
 export const POSTHOG_HOST = "https://eu.i.posthog.com";
@@ -30,9 +34,12 @@ export function answer(): Answer {
   }
 }
 
-/** Every address in an event, at any depth, without its sign-in values. */
+/** Host and path only: a query can hold a sign-in value, or `?space=`, which says whose visit it is. */
+const place = (url: string): string => url.replace(/[?#].*$/s, "").replace(/^(https?:\/\/)[^/]*@/, "$1");
+
+/** Every address in an event, at any depth, cut down to its place. */
 export function cleanProperties<T>(value: T): T {
-  if (typeof value === "string") return (/^https?:\/\//.test(value) ? cleanUrl(value) : value) as T;
+  if (typeof value === "string") return (/^https?:\/\//.test(value) ? place(value) : value) as T;
   if (Array.isArray(value)) return value.map(cleanProperties) as T;
   if (value && typeof value === "object" && Object.getPrototypeOf(value) === Object.prototype) {
     return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, cleanProperties(v)])) as T;
@@ -45,7 +52,8 @@ let wanted = false;
 
 /** What was pressed, by the names our code gives it. Null when it has none: its text could be someone's. */
 export function pressed(target: EventTarget | null): { control: string; step?: string } | null {
-  const control = target instanceof Element ? target.closest<HTMLElement>("button, a, summary, [data-tile]") : null;
+  if (!(target instanceof Element) || target.closest("[data-report-ui]")) return null;
+  const control = target.closest<HTMLElement>("button, a, summary, [data-tile]");
   const tile = control?.dataset.tile;
   const name = tile ? `tile:${tile}` : control?.id;
   if (!name) return null;
@@ -113,15 +121,4 @@ export function setAnswer(key: string, yes: boolean): void {
   }
   if (yes) void start(key).catch(() => {});
   else stop();
-}
-
-/** To find the visit a report came from. Null without a yes. */
-export function visit(): { distinctId: string; sessionId: string } | null {
-  if (!client || !wanted) return null;
-  return { distinctId: client.get_distinct_id(), sessionId: client.get_session_id() };
-}
-
-/** The report's id among the visit's events: from PostHog to the report, with nothing of its content. */
-export function markReport(id: string): void {
-  if (client && wanted) client.capture("report_sent", { report_id: id });
 }

@@ -298,18 +298,23 @@ function renderWorkbenchView(
   focusView(app);
 }
 
-/**
- * This tab forgets the person, before the session ends either way (sign-out or a switch): pod data must not
- * outlive the session. A settings write still in flight needs the session, so it lands (or fails) first.
- */
-async function leave(): Promise<void> {
-  await writes.catch(() => {});
+/** Who was signed in, what was read from their pod, and their half-written report. */
+function forgetPerson(): void {
   report?.forget();
   forgetErrors();
   podRoot = null;
   currentWebId = null;
   clearPodMade();
   forgetReads();
+}
+
+/**
+ * This tab forgets the person, before the session ends either way (sign-out or a switch): pod data must not
+ * outlive the session. A settings write still in flight needs the session, so it lands (or fails) first.
+ */
+async function leave(): Promise<void> {
+  await writes.catch(() => {});
+  forgetPerson();
   done.clear();
   for (const k of Object.keys(draft)) delete (draft as Record<string, unknown>)[k];
   drafts.clear(DRAFT_ID);
@@ -570,6 +575,8 @@ function renderErrorView(webId: string, err: unknown): void {
     </main>
   `;
   document.querySelector<HTMLButtonElement>("#logout")!.addEventListener("click", async () => {
+    // Not leave(): what was typed before signing in was never published, and goes along to the next sign-in.
+    forgetPerson();
     await logout();
     renderLoginView();
   });

@@ -23,7 +23,6 @@ export interface Report {
   webid?: string;
   browser: { userAgent: string; language: string; viewport: string };
   errors?: SeenError[];
-  analytics?: { distinctId: string; sessionId: string };
   /** For robots: a field no person sees. */
   website: string;
 }

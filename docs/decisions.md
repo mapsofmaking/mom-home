@@ -14,9 +14,14 @@ Kit-level decisions (Solid, ACLs, sign-in) are ADRs in the kit repo; this file o
   - **The email is looked for before it is asked**: the profile, then the pod account when it says the WebID is
     its own (`src/report/email.ts`). Either way the person sees it and can change it.
   - **The person sees everything first**: the picture can be left out, and the rest is listed under "What else we
-    receive". Passphrases and a network's members never show in the picture (the roster is private, 2026-12-15).
+    receive". Passphrases, a network's members and the message to one of them never show in the
+    picture (the roster is private, 2026-12-15).
   - **PostHog loads only after a yes**, on its EU servers. It gets the steps opened and the buttons pressed,
-    by our own names for them: no page text, session recording, WebID or email. A no costs nothing and is asked once; the answer can be changed in the report form.
+    by our own names for them, and adds the browser, device, screen size, language, time zone and referring site,
+    which the question names: no page text, session recording, WebID or email. A no costs nothing and is asked
+    once; the answer can be changed in the report form.
+  - **A report and the statistics share no id** (Nicolas's review, 2026-12-30): next to an email and a WebID, the
+    visitor id would put a name on every earlier visit.
   - **Both are settings of the deploy** (`FEEDBACK_URL`, `POSTHOG_KEY` → `/report.json`): empty, neither shows.
   - The words are in `src/report/words.ts`, not in the tree: the button must work when the tree is what failed.
 

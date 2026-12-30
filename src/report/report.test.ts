@@ -4,7 +4,6 @@ const podFetch = vi.fn();
 vi.mock("../lib/auth", () => ({ authFetch: podFetch }));
 const ph = {
   init: vi.fn(), opt_in_capturing: vi.fn(), opt_out_capturing: vi.fn(), reset: vi.fn(), capture: vi.fn(),
-  get_distinct_id: () => "d1", get_session_id: () => "s1",
 };
 vi.mock("posthog-js/dist/module.no-external", () => ({ default: ph }));
 
@@ -101,6 +100,11 @@ describe("the email", () => {
 });
 
 describe("the picture", () => {
+  it("blanks the message to a member, which opens on their name", () => {
+    document.body.innerHTML = '<div class="wb-message-box"><p>Hello Ingegno</p></div>';
+    blank(document.body.firstElementChild!);
+    expect(document.querySelector<HTMLElement>(".wb-message-box")!.style.opacity).toBe("0");
+  });
   it("blanks passphrases and a network's members, nothing else", () => {
     document.body.innerHTML = '<input id="p-pass" type="text" value="Rock-Paper"><ul class="wb-members"></ul><p>kept</p>';
     const [pass, members, kept] = [...document.body.children] as HTMLElement[];
@@ -117,21 +121,34 @@ describe("statistics", () => {
     analytics.resume("phc_a");
     await tick();
     expect(ph.init).not.toHaveBeenCalled();
-    expect(analytics.visit()).toBeNull();
 
     analytics.setAnswer("phc_a", true);
     await vi.waitFor(() => expect(ph.init).toHaveBeenCalled());
     expect(ph.init.mock.calls[0][1]).toMatchObject({ api_host: "https://eu.i.posthog.com", disable_session_recording: true, autocapture: false, person_profiles: "never" });
-    expect(analytics.visit()).toEqual({ distinctId: "d1", sessionId: "s1" });
+    document.body.insertAdjacentHTML("beforeend", '<button id="fold">Fold</button>');
+    document.querySelector<HTMLElement>("#fold")!.click();
+    expect(ph.capture).toHaveBeenCalledExactlyOnceWith("pressed", { control: "fold" });
 
     analytics.setAnswer("phc_a", false);
     expect(ph.opt_out_capturing).toHaveBeenCalled();
-    expect(analytics.visit()).toBeNull();
-    analytics.markReport("r1");
+    document.querySelector<HTMLElement>("#fold")!.click();
+    expect(ph.capture).toHaveBeenCalledOnce();
+  });
+  it("know nothing of a report, and a report nothing of them", async () => {
+    analytics.setAnswer("phc_a", true);
+    const send = vi.fn(async (..._: any[]) => ({ ok: true }) as const);
+    mountReport({ settings: { feedbackUrl: "https://f.org", posthogKey: "phc_a" }, webId: () => ME, shoot: async () => null, find: async () => null, send });
+    document.querySelector<HTMLElement>(".rp-open")!.click();
+    document.querySelector<HTMLTextAreaElement>("#rp-message")!.value = "x";
+    document.querySelector<HTMLInputElement>("#rp-email")!.value = "a@example.org";
+    document.querySelector<HTMLElement>("#rp-send")!.click();
+    await vi.waitFor(() => expect(send).toHaveBeenCalled());
+    expect(send.mock.calls[0][1]).not.toHaveProperty("analytics");
     expect(ph.capture).not.toHaveBeenCalled();
+    analytics.setAnswer("phc_a", false);
   });
   it("cleans every address in an event", () => {
-    expect(analytics.cleanProperties({ $current_url: "https://h.org/?code=1", $set_once: { a: ["https://h.org/?state=2"] }, n: 1 }))
+    expect(analytics.cleanProperties({ $current_url: "https://h.org/?space=9&code=1", $set_once: { a: ["https://h.org/?state=2"] }, n: 1 }))
       .toEqual({ $current_url: "https://h.org/", $set_once: { a: ["https://h.org/"] }, n: 1 });
   });
   it("names a press by our own ids, never by its text", () => {
@@ -257,6 +274,50 @@ describe("the form", () => {
     await tick();
     expect($<HTMLTextAreaElement>("#rp-message").value + $<HTMLInputElement>("#rp-email").value).toBe("");
     expect($("#rp-also").textContent).toBe("");
+  });
+
+  it.each([[{ ok: true }], [{ ok: false, why: "offline" }]])("closed while it sends, shows the answer %j at the next opening", async (result) => {
+    let answer!: (v: unknown) => void;
+    const send = vi.fn(() => new Promise<any>((r) => (answer = r)));
+    const { $, type, submit } = mount({ send });
+    type("#rp-message", "It broke");
+    type("#rp-email", "a@example.org");
+    await submit();
+    $("[data-rp-close]").click();
+    $(".rp-open").click();
+    expect($<HTMLButtonElement>("#rp-send").disabled).toBe(true);
+    $("[data-rp-close]").click();
+    answer(result);
+    await tick();
+    $(".rp-open").click();
+    expect($(".rp-done").hidden).toBe(!result.ok);
+    expect($("#rp-fail").hidden).toBe(result.ok);
+    $("[data-rp-close]").click();
+    $(".rp-open").click();
+    expect($(".rp-form").hidden).toBe(false);
+  });
+
+  it("signed out while it sends: the next person finds an empty form that works", async () => {
+    let answer!: (v: unknown) => void;
+    const { $, type, submit, handle } = mount({ send: () => new Promise<any>((r) => (answer = r)) });
+    type("#rp-message", "private");
+    type("#rp-email", "a@example.org");
+    await submit();
+    handle.forget();
+    $(".rp-open").click();
+    answer({ ok: true });
+    await tick();
+    expect($<HTMLTextAreaElement>("#rp-message").value).toBe("");
+    expect($(".rp-done").hidden).toBe(true);
+    expect($<HTMLButtonElement>("#rp-send").disabled).toBe(false);
+  });
+
+  it("shows the errors as they are sent, stack included", () => {
+    const err = new Error("no pod");
+    err.stack = "at readPod (main.ts:1)";
+    note(err);
+    const { $ } = mount();
+    expect($("#rp-also").textContent).toContain("Error: no pod\nat readPod (main.ts:1)");
   });
 
   it("survives the screen being replaced", () => {

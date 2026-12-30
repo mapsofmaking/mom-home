@@ -8,7 +8,7 @@ import { esc } from "../workbench/html";
 import { isEmail } from "../lib/register";
 import * as analytics from "./analytics";
 import { findEmail, type FoundEmail } from "./email";
-import { lastErrors } from "./errors";
+import { lastErrors, type SeenError } from "./errors";
 import { MAX_MESSAGE, sendReport, surroundings, type Report, type SendResult } from "./send";
 import type { ReportSettings } from "./settings";
 import { takeShot } from "./shot";
@@ -35,6 +35,9 @@ const FAILURES: Record<Exclude<Extract<SendResult, { ok: false }>["why"], "email
   picture: W.failPicture,
   refused: W.failRefused,
 };
+
+/** An error as it is sent, its stack included (most browsers start the stack with the message). */
+const seenError = (e: SeenError): string => (!e.stack ? e.message : e.stack.includes(e.message) ? e.stack : `${e.message}\n${e.stack}`);
 
 const formHtml = `
   <form class="wb-form rp-form" novalidate method="post" action="#">
@@ -151,6 +154,8 @@ export function mountReport(deps: ReportDeps): ReportHandle {
   let id: string | null = null;
   let emailTyped = false;
   let sending = false;
+  /** An answer came while the form was closed: the next opening shows it, or a report that arrived is sent twice. */
+  let unseen = false;
   /** Goes up at each opening and at each sign-out: an answer from before is dropped. */
   let turn = 0;
 
@@ -164,6 +169,12 @@ export function mountReport(deps: ReportDeps): ReportHandle {
   const failed = (text: string | null) => {
     fail.textContent = text ?? "";
     fail.hidden = !text;
+  };
+
+  const idle = () => {
+    sending = false;
+    sendButton.disabled = false;
+    sendButton.textContent = W.send;
   };
 
   const drawShot = (state: "taking" | "ready") => {
@@ -188,8 +199,7 @@ export function mountReport(deps: ReportDeps): ReportHandle {
       ["Browser", `${context.browser.userAgent} · ${context.browser.language} · ${context.browser.viewport}`],
     ];
     if (context.webid) rows.push(["WebID", context.webid]);
-    rows.push(["Errors on this page", context.errors?.map((e) => e.message).join("\n") || "None"]);
-    if (context.analytics) rows.push(["Statistics", `Visit ${context.analytics.sessionId}`]);
+    rows.push(["Errors on this page", context.errors?.map((e) => seenError(e)).join("\n\n") || "None"]);
     $("#rp-also").innerHTML = rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("");
   };
 
@@ -223,10 +233,15 @@ export function mountReport(deps: ReportDeps): ReportHandle {
   };
 
   const open = () => {
+    if (sending || unseen) {
+      unseen = false;
+      dialog.showModal();
+      (form.hidden ? done : form).querySelector<HTMLElement>("h2")!.focus();
+      return;
+    }
     const now = ++turn;
     const who = webId();
     const errors = lastErrors();
-    const visit = analytics.visit();
     context = {
       v: 1,
       app: "home",
@@ -234,7 +249,6 @@ export function mountReport(deps: ReportDeps): ReportHandle {
       ...surroundings(),
       ...(who ? { webid: who } : {}),
       ...(errors.length ? { errors } : {}),
-      ...(visit ? { analytics: visit } : {}),
     };
     id = null;
     form.hidden = false;
@@ -288,18 +302,15 @@ export function mountReport(deps: ReportDeps): ReportHandle {
       email: address,
       website: (form.elements.namedItem("website") as HTMLInputElement).value,
     };
-    // Said no since the form opened: the visit stays out.
-    if (!analytics.visit()) delete report.analytics;
     const now = turn;
     sending = true;
     sendButton.disabled = true;
     sendButton.textContent = W.sending;
     const result = await send(service, report, withShot ? shot : null).catch((): SendResult => ({ ok: false, why: "offline" }));
-    sending = false;
-    sendButton.disabled = false;
-    sendButton.textContent = W.send;
-    if (result.ok) analytics.markReport(report.id);
+    // Signed out meanwhile: the form is already another person's.
     if (now !== turn) return;
+    idle();
+    unseen = !dialog.open;
     if (result.ok) {
       message.value = "";
       setShot(null);
@@ -320,6 +331,11 @@ export function mountReport(deps: ReportDeps): ReportHandle {
       turn++;
       if (dialog.open) dialog.close();
       form.reset();
+      form.hidden = false;
+      done.hidden = true;
+      failed(null);
+      idle();
+      unseen = false;
       setShot(null);
       context = null;
       id = null;

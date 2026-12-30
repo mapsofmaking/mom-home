@@ -5,7 +5,7 @@
 export const WORDS = {
   open: "Report a problem",
   title: "Report a problem",
-  lead: "Tell us what happened, or what you miss. We read every report.",
+  lead: "Tell us what happened, or what you miss. The Maps of Making team reads every report.",
   message: "What happened?",
   messageHint: "What you were trying to do, and what you saw instead.",
   messageEmpty: "Write a few words first, so we know what to look at.",
@@ -34,7 +34,7 @@ export const WORDS = {
   failPicture: "The picture was refused. Leave it out and send again.",
   failRefused: "Our side refused the report. Your text is still here: try again later.",
   statsTitle: "Usage statistics",
-  stats: "May we collect statistics on how this page is used? They show us where people get stuck: the steps you open and the buttons you press, never what you type or who you are. They go to PostHog, on servers in the EU.",
+  stats: "May we collect statistics on how this page is used? They show us where people get stuck: the steps you open and the buttons you press, with your browser and device, screen size, language, time zone and the site you came from. Never what you type or who you are, and a report you send is not linked to them. They go to PostHog, on servers in the EU.",
   statsYes: "Yes",
   statsNo: "No",
   statsOn: "Usage statistics are on.",

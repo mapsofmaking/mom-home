@@ -5,9 +5,9 @@
  * It is a redrawing, not a photo: a picture from another site that refuses to be copied comes out blank.
  *
  * Never in it: a passphrase, shown or not, and a network's members (its roster is private: docs/decisions.md,
- * 2026-12-15). The person sees the picture before it goes, and can leave it out.
+ * 2026-12-15), the message to one of them included: it opens on their name. The person sees the picture before it goes, and can leave it out.
  */
-export const HIDDEN = "#p-pass, #p-pass2, input[type=password], .wb-members, [data-report-hide]";
+export const HIDDEN = "#p-pass, #p-pass2, input[type=password], .wb-members, .wb-message-box, [data-report-hide]";
 /** Ours, on top of the page: not what the report is about. */
 const OURS = "[data-report-ui]";
 /** The service takes 3 MB; under it, with room for the text. */
