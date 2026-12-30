@@ -440,21 +440,11 @@ compare with the members and the requests in the backoffice. **Expect:**
 
 **Observed:**
 
-## 18 · Join your network, on the map or not
-
-Needs maps_of_making #147 deployed (`GET /api/networks`), and #146 for the last step. Use a test space.
-
-**Do:** sign in as the space, open "Join your network". Type "repair cafe", press "Add Repair Café". **Expect:** it is
-listed as "not on the map yet"; `space.ttl` holds one more `mom:memberOf` and nothing else changed; the space's card on
-the map names it within a minute. Reload: the tile is done.
-**Do:** type a name the map doesn't have, add it, then remove both. **Expect:** the file is as before.
-**Do:** press "Ask to join Vulca". **Expect:** the backoffice opens on Vulca's invitation, or the tile says to ask them
-for their link; `space.ttl` is unchanged.
-**Do:** at 360 px wide, and with a screen reader. **Expect:** no sideways scroll; each save is announced.
-**Do:** copy the message for a named test network and register it in home under that name. **Expect:** it waits for
-approval, then the space is linked to it.
-
-**Observed:** not run yet.
+**(e) A claim checked by hand.** Needs the map's approval list deployed. **Do:** from a zz pod, publish under the name
+of a space listed from the SpaceAPI directory, near its pin. **Expect:** the third step stays open ("…", not "!"), "Your
+file is safe in your pod… Maps of Making checks that it's yours", then the line that skips the wait. Approved on the
+map's side and signed in again: tile B is done. Refused, and the button pressed again: "couldn't confirm", with the
+line for the old file still offered.
 
 ## 17 · Switching WebID, and remembered accounts when signed out (solid-kit-core 0.3)
 
@@ -494,6 +484,22 @@ with that WebID already checked: one click to continue.
 - **9 Dec 2026, core 0.3.0** (production; app commit not recorded): (a)–(d) all passed (Nicolas).
 - (e) not yet run here; the same behaviour passed on the backoffice's dev copy against `pod.nicolasdb.eu`, 9 Dec 2026.
 - (f) not yet run here (live on core 0.3.2 since 9 Dec, `da2ab94`); passed on the backoffice's dev copy, 9 Dec 2026.
+
+## 18 · Join your network, on the map or not
+
+Needs maps_of_making #147 deployed (`GET /api/networks`), and #146 for the last step. Use a test space.
+
+**Do:** sign in as the space, open "Join your network". Type "repair cafe", press "Add Repair Café". **Expect:** it is
+listed as "not on the map yet"; `space.ttl` holds one more `mom:memberOf` and nothing else changed; the space's card on
+the map names it within a minute. Reload: the tile is done.
+**Do:** type a name the map doesn't have, add it, then remove both. **Expect:** the file is as before.
+**Do:** press "Ask to join Vulca". **Expect:** the backoffice opens on Vulca's invitation, or the tile says to ask them
+for their link; `space.ttl` is unchanged.
+**Do:** at 360 px wide, and with a screen reader. **Expect:** no sideways scroll; each save is announced.
+**Do:** copy the message for a named test network and register it in home under that name. **Expect:** it waits for
+approval, then the space is linked to it.
+
+**Observed:** not run yet.
 
 ## UX review
 
