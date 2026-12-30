@@ -381,12 +381,19 @@ export function kindOf(form: HTMLFormElement): Kind {
 /**
  * Picks the kind in place: the buttons, the name's label, which where part is shown. What was typed in the
  * other part stays in its fields (switching back finds it); the pin goes, it was for the other where.
+ * `networkDescription` is the one tile A was filled with from the collective: the network's, not a space's. It
+ * leaves the field with the network, unless it was edited, and comes back with it if the field is empty.
  * Returns true when the kind changed.
  */
-export function setKind(form: HTMLFormElement, kind: Kind): boolean {
+export function setKind(form: HTMLFormElement, kind: Kind, networkDescription = ""): boolean {
   const hidden = form.elements.namedItem("kind") as HTMLInputElement | null;
   if (!hidden || hidden.value === kind) return false;
   hidden.value = kind;
+  const description = form.elements.namedItem("description") as HTMLInputElement | HTMLTextAreaElement | null;
+  if (description && networkDescription) {
+    if (kind === "space" && description.value.trim() === networkDescription) description.value = "";
+    else if (kind === "network" && !description.value.trim()) description.value = networkDescription;
+  }
   for (const b of form.querySelectorAll<HTMLElement>("[data-kind]")) b.setAttribute("aria-pressed", String(b.dataset.kind === kind));
   for (const p of form.querySelectorAll<HTMLElement>("[data-kind-part]")) {
     const on = p.dataset.kindPart === kind;

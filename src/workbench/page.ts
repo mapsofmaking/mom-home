@@ -147,6 +147,8 @@ export interface PageOptions {
   podReady?: PodMade | null;
   /** Signed out, a pod this tab made and did not sign in to: offered before a form that would make a second account. */
   priorPod?: PodMade | null;
+  /** What the collective says of this network, while the pod has no space file: tile A may be filled with it. */
+  networkDescription?: string;
   /** Signed in with a pod: tile B puts the space on the map (Story 14.4). The shell passes it with the pod it knows. */
   publishSpace?: (draft: Draft) => Promise<FileResult>;
   /** Step 2 (S2, #12): anyone can read the space file, the rest of the pod stays private. */
@@ -863,7 +865,7 @@ export function renderPage(root: HTMLElement, base: Tree, opts: PageOptions): Pa
     if (target.dataset.kind) {
       // A space or a network: picked in place, nothing redrawn, so what is typed stays where it is.
       const form = step.querySelector<HTMLFormElement>("#f-describe");
-      if (!form || !setKind(form, target.dataset.kind === "network" ? "network" : "space")) return;
+      if (!form || !setKind(form, target.dataset.kind === "network" ? "network" : "space", opts.networkDescription)) return;
       unpin(form);
       syncCta(form);
       keep(form);

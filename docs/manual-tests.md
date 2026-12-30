@@ -393,6 +393,11 @@ website are filled; "Filled in from the map. Keep the name as it is…" shows; "
 vow". Again with a draft in this browser: "This replaces everything typed here…" is asked first. Publishing under the
 same name takes over the unclaimed pin (map, 25 km rule); under another name it makes a second one.
 
+**(g) A network's description from the backoffice.** **Do:** on a throwaway pod with no `space.ttl`, set a collective
+up in the backoffice with a description, then sign in to home in a fresh window. **Expect:** tile A is on "A network",
+its description filled and editable (under the name and the area, which come first). Nothing is written until "Put it
+on the map". With no collective on the pod, tile A opens empty, as before.
+
 ## 16 · A network's members on the map, and a name already taken (#74)
 
 Production, 1541×751. Needs map #95 deployed (`/api/network-members`). Nothing in this section writes anywhere

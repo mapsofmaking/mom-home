@@ -5,10 +5,11 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Draft } from "../workbench/previews";
 
 vi.mock("./auth", () => ({ authFetch: vi.fn() }));
 const { authFetch } = await import("./auth");
-const { inviteLink, parseCollectiveConfig, readCollective, readRoster } = await import("./collective");
+const { describeFromCollective, inviteLink, parseCollectiveConfig, readCollective, readRoster } = await import("./collective");
 
 const ROOT = "https://zz-net.pod.example/";
 const MAAKBIB = readFileSync(join(__dirname, "fixtures/maakbib-config.ttl"), "utf8");
@@ -170,5 +171,42 @@ describe("the links to the backoffice", () => {
     expect(inviteLink("https://zz-net.pod.example/config.ttl")).toBe("https://backoffice.mapsofmaking.org/?collective=https://zz-net.pod.example/config.ttl");
     expect(inviteLink("https://pod.example/a b/config.ttl?x=1&y#z")).toBe("https://backoffice.mapsofmaking.org/?collective=https://pod.example/a%20b/config.ttl%3Fx%3D1%26y%23z");
     expect(new URL(inviteLink("https://pod.example/a b/config.ttl")).searchParams.get("collective")).toBe("https://pod.example/a b/config.ttl");
+  });
+});
+
+describe("tile A's description, from the collective's (docs/decisions.md, 2026-12-23)", () => {
+  const files = (config: string) => ({ [ROOT + "collective.ttl"]: config, [ROOT + "collective.ttl.acl"]: PUBLIC });
+  const withDescription = (text: string) => HOME.replace('"A network of test workshops."', text);
+
+  it("fills a network's empty description, even while the roster or inbox is missing", async () => {
+    const state = await read(fakePod(files(HOME)));
+    expect(state.state).toBe("incomplete");
+    const draft: Draft = { kind: "network", name: "ZZ Net" };
+    expect(describeFromCollective(draft, state)).toBe(true);
+    expect(draft).toEqual({ kind: "network", name: "ZZ Net", description: "A network of test workshops." });
+  });
+
+  it("an empty draft becomes a network's; line breaks and accents fit the one-line field", async () => {
+    const draft: Draft = {};
+    expect(describeFromCollective(draft, await read(fakePod(files(withDescription(`"""L'Été des\n  ateliers"""`)))))).toBe(true);
+    expect(draft).toEqual({ kind: "network", description: "L'Été des ateliers" });
+  });
+
+  it("never replaces a typed description, nor touches a space's draft", async () => {
+    const state = await read(fakePod(files(HOME)));
+    for (const draft of [{ kind: "network", description: "Mine" }, { name: "A space" }] as Draft[]) {
+      const before = { ...draft };
+      expect(describeFromCollective(draft, state)).toBe(false);
+      expect(draft).toEqual(before);
+    }
+  });
+
+  it("no collective, none readable, or no description in it: left empty", async () => {
+    const states = [null, await read(fakePod({})), await read(fakePod(files(withDescription('" "'))))];
+    for (const state of states) {
+      const draft: Draft = { kind: "network" };
+      expect(describeFromCollective(draft, state)).toBe(false);
+      expect(draft).toEqual({ kind: "network" });
+    }
   });
 });

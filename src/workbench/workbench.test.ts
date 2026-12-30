@@ -648,6 +648,18 @@ describe("tile A, a network (2026-11-19)", async () => {
     expect(document.querySelector('label[for="f-name"]')!.textContent).toContain(W.ui("uiNameNetwork"));
   });
 
+  it("the collective's description leaves with the network, and comes back with it; an edited one stays", () => {
+    const form = mount({ kind: "network", name: "Maakbib", description: "Libraries that make." });
+    const field = form.elements.namedItem("description") as HTMLInputElement;
+    setKind(form, "space", "Libraries that make.");
+    expect(field.value).toBe("");
+    setKind(form, "network", "Libraries that make.");
+    expect(field.value).toBe("Libraries that make.");
+    field.value = "Libraries that make, in Ghent.";
+    setKind(form, "space", "Libraries that make.");
+    expect(field.value).toBe("Libraries that make, in Ghent.");
+  });
+
   it("picking the kind swaps the where and the name's label in place, and keeps what was typed", () => {
     const form = mount({ name: "Atelier", city: "Gent" });
     expect(setKind(form, "network")).toBe(true);
