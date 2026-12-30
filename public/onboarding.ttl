@@ -248,6 +248,7 @@
   onb:uiPublicWider "Anyone can already change this file, not only read it. That was left alone: check who can edit it in your pod before putting it on the map."@en ;
   onb:uiPublicNoControl "This account can read and write the file but can't decide who reads it. The pod's owner can open it to anyone."@en ;
   onb:uiPublicConflict "Who can read the file changed while this ran. Press the button again: it starts from what is there now."@en ;
+  onb:uiPublicNoTag "Who can read this file was left as it is. The pod server doesn't say which version of its rules this is (it sends no ETag), so saving could erase a change someone else just made. The people who run the pod server can help."@en ;
   onb:uiPublicGone "The file is no longer in your pod. Press the button again: it is written anew."@en ;
   onb:uiPublicNoWac "This pod server sets who can read files another way, which this app doesn't handle yet. The people who run it can help."@en ;
   onb:uiPublishDropped "Left out of the file, because it isn't a web address: {fields}."@en ;
@@ -411,6 +412,7 @@ We'll answer your request."""@en ;
   onb:uiLogoTaken "A file called logo is already next to your space's file, and your space doesn't use it. Nothing was written. Rename it in the backoffice, then try again."@en ;
   onb:uiLogoTakenForNetwork "A file called logo is already next to your network's file, and your network doesn't use it. Nothing was written. Rename it in the backoffice, then try again."@en ;
   onb:uiLogoNotPublic "The logo is on your pod, but a stranger can't read it yet, so your file doesn't point at it. Press again."@en ;
+  onb:uiLogoNoTag "The logo is in your pod, but who can read it was left as it is. The pod server doesn't say which version of its rules this is (it sends no ETag), so saving could erase a change someone else just made. The people who run the pod server can help."@en ;
   onb:uiLogoExpired "Your session ended. Sign in again, then upload it once more."@en ;
   onb:uiLogoNoAccess "Your pod says this account can't write there. Signing in again won't help: check who can edit it in the backoffice."@en ;
   onb:uiLogoConflict "Your file changed since this page read it. Press again: it reads the file afresh."@en ;

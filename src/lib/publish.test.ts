@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("./auth", () => ({ authFetch: vi.fn() }));
 import { authFetch } from "./auth";
-import { makeSpacePublic, PublishError, readSpaceFile, spaceFileUrl, spaceIsPublic, writeSpaceFile } from "./publish";
+import { removeOwnRules, setAccess } from "./acl";
+import { makePublic, makeSpacePublic, PublishError, readSpaceFile, spaceFileUrl, spaceIsPublic, writeSpaceFile } from "./publish";
 import { spaceFile } from "./spacefile";
 
 const POD = "https://weld-done.pod.example/";
@@ -160,6 +161,7 @@ describe("makeSpacePublic (14.4 S2, #12; kit ADR 003)", () => {
   let headStatus: number;
   let link: boolean;
   let aclStatus: number | null;
+  let tags: boolean;
   let putStatus: number | null;
   let writes: { url: string; headers: Record<string, string>; body: string }[];
   const anon = (status = 200, body = mine, redirected = false): typeof fetch => async () => {
@@ -174,6 +176,7 @@ describe("makeSpacePublic (14.4 S2, #12; kit ADR 003)", () => {
     headStatus = 200;
     link = true;
     aclStatus = null;
+    tags = true;
     putStatus = null;
     writes = [];
     vi.mocked(authFetch).mockReset();
@@ -186,7 +189,7 @@ describe("makeSpacePublic (14.4 S2, #12; kit ADR 003)", () => {
       }
       if (aclStatus && method === "GET") return new Response("", { status: aclStatus });
       if (url === ROOT_ACL && method === "GET") return new Response(rootAcl, { status: 200, headers: { ETag: '"r1"' } });
-      if (url === ACL && method === "GET") return acl === null ? new Response("", { status: 404 }) : new Response(acl, { status: 200, headers: { ETag: '"v1"' } });
+      if (url === ACL && method === "GET") return acl === null ? new Response("", { status: 404 }) : new Response(acl, { status: 200, headers: tags ? { ETag: '"v1"' } : {} });
       if (method === "PUT") {
         if (putStatus) return new Response("", { status: putStatus });
         const headers = init!.headers as Record<string, string>;
@@ -231,6 +234,21 @@ describe("makeSpacePublic (14.4 S2, #12; kit ADR 003)", () => {
     expect(writes[0].headers["If-Match"]).toBe('"v1"');
     expect(writes[0].body).toContain(`acl:agent <${FRIEND}>`);
     expect(writes[0].body).toContain("acl:agentClass foaf:Agent");
+  });
+
+  it("without a version tag, never writes over the file's own rules, and says why", async () => {
+    tags = false;
+    acl = P + own + `<#friend> a acl:Authorization; acl:agent <${FRIEND}>; acl:accessTo <./space.ttl>; acl:mode acl:Read, acl:Write.\n`;
+    const before = acl;
+    await expect(makeSpacePublic(FILE, OWNER, anon())).rejects.toMatchObject({ code: "no-version-tag", message: expect.stringMatching(/no version tag.*could erase their changes/) });
+    await expect(setAccess(FILE, OWNER, { agents: [], public: ["read"], authenticated: [] }, null)).rejects.toMatchObject({ code: "no-etag" });
+    await expect(removeOwnRules(FILE, null)).rejects.toMatchObject({ code: "no-etag" });
+    expect(writes).toHaveLength(0);
+    expect(acl).toBe(before);
+    // Rules that do not exist yet are still made: create-only, so nothing is written over.
+    acl = null;
+    expect(await makeSpacePublic(FILE, OWNER, anon())).toEqual({ status: "made-public" });
+    expect(writes[0].headers["If-None-Match"]).toBe("*");
   });
 
   it("refuses a file anyone, or anyone signed in, can already change: read and only that", async () => {
@@ -330,5 +348,66 @@ describe("spaceIsPublic (14.4 S4, #14)", () => {
     expect(seen[0].credentials).toBe("omit");
     expect(await spaceIsPublic(FILE, async () => new Response("", { status: 401 }))).toBe(false);
     expect(await spaceIsPublic(FILE, async () => new Response("<html>login</html>", { status: 200 }))).toBe(false);
+  });
+});
+
+/** As a Community Solid Server answers: the nearest folder with an `.acl` decides, by what it passes on. */
+describe("makePublic keeps what reaches the file from higher up", () => {
+  const OWNER = POD + "profile/card#me";
+  const FRIEND = "https://friend.example/card#me";
+  const OTHER = "https://other.example/card#me";
+  const FILE = POD + "a/b/c/logo";
+  const P = "@prefix acl: <http://www.w3.org/ns/auth/acl#>.\n";
+  const grant = (who: string, modes: string, passedOn = true) =>
+    `[] a acl:Authorization; ${who}; acl:accessTo <./>;${passedOn ? " acl:default <./>;" : ""} acl:mode ${modes}.\n`;
+  const own = P + grant(`acl:agent <${OWNER}>`, "acl:Read, acl:Write, acl:Control");
+  let docs: Map<string, string>;
+  let written: string[];
+  const run = () => makePublic(FILE, OWNER, { anonFetch: async () => new Response("", { status: 200 }) });
+  const agentsOf = (body: string) => [...body.matchAll(/acl:agent <([^>]+)>[^.]*?accessTo <\.\/logo>;\s+acl:mode ([^.]+)\./g)].map((m) => [m[1], m[2]]);
+
+  beforeEach(() => {
+    docs = new Map([[POD + ".acl", own]]);
+    written = [];
+    vi.mocked(authFetch).mockReset();
+    vi.mocked(authFetch).mockImplementation(async (input, init) => {
+      const url = String(input);
+      const method = init?.method ?? "GET";
+      if (method === "HEAD") return url.startsWith(POD) ? new Response(null, { headers: { Link: `<${url}.acl>; rel="acl"` } }) : new Response(null, { status: 403 });
+      if (method === "PUT") {
+        written.push(url);
+        docs.set(url, String(init!.body));
+        return new Response("", { status: 201 });
+      }
+      const text = docs.get(url);
+      return text === undefined ? new Response("", { status: 404 }) : new Response(text, { headers: { ETag: '"1"' } });
+    });
+  });
+
+  it.each(["a/b/", "a/", ""])("copies the people the rules of the pod's %s folder pass on", async (folder) => {
+    docs.set(POD + folder + ".acl", own + grant(`acl:agent <${FRIEND}>`, "acl:Read, acl:Write") + grant(`acl:agent <${OTHER}>`, "acl:Read", false));
+    expect(await run()).toEqual({ status: "made-public" });
+    expect(written).toEqual([FILE + ".acl"]);
+    // OTHER's grant stops at that folder: it never reached the file.
+    expect(agentsOf(docs.get(FILE + ".acl")!)).toEqual([[OWNER, "acl:Read, acl:Write, acl:Control"], [FRIEND, "acl:Read, acl:Write"]]);
+  });
+
+  it("stops at the nearest folder with rules: those above it no longer reach the file, and give nobody access", async () => {
+    docs.set(POD + ".acl", own + grant(`acl:agent <${OTHER}>`, "acl:Read, acl:Write, acl:Control"));
+    docs.set(POD + "a/.acl", own + grant(`acl:agent <${FRIEND}>`, "acl:Read"));
+    await run();
+    expect(agentsOf(docs.get(FILE + ".acl")!)).toEqual([[OWNER, "acl:Read, acl:Write, acl:Control"], [FRIEND, "acl:Read"]]);
+  });
+
+  it("refuses, and writes nothing, when the rules higher up are wider, not understood, or cannot be read", async () => {
+    docs.set(POD + "a/.acl", own + grant("acl:agentClass acl:AuthenticatedAgent", "acl:Read, acl:Write"));
+    await expect(run()).rejects.toMatchObject({ code: "rules-wider" });
+    docs.set(POD + "a/.acl", own + grant("acl:agentGroup <https://g.example/#us>", "acl:Read"));
+    await expect(run()).rejects.toMatchObject({ code: "rules-unknown" });
+    docs.set(POD + "a/.acl", own + grant(`acl:agent "${FRIEND}"`, "acl:Read, acl:Write")); // in quotes: nobody, on the server
+    await expect(run()).rejects.toMatchObject({ code: "rules-unknown" });
+    docs.clear(); // no rules anywhere: never guess that nobody else had access
+    await expect(run()).rejects.toMatchObject({ code: "rules-unknown" });
+    expect(written).toEqual([]);
   });
 });

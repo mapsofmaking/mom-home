@@ -150,6 +150,29 @@ describe("parseAcl — rule 3: what it does not understand, it reports", () => {
     expect(parseAcl(turtle, FOLDER_ACL, FOLDER, OWNER).unknown).toHaveLength(1);
   });
 
+  it.each([
+    ["public in quotes", `acl:agentClass "http://xmlns.com/foaf/0.1/Agent"; acl:mode acl:Read`],
+    ["signed in, in quotes", `acl:agentClass "http://www.w3.org/ns/auth/acl#AuthenticatedAgent"; acl:mode acl:Read`],
+    ["a person in quotes", `acl:agent "${AGENT}"; acl:mode acl:Read`],
+    ["a list of people", `acl:agent (<${AGENT}> <${AGENT}2>); acl:mode acl:Read`],
+    ["a blank node", `acl:agent []; acl:mode acl:Read`],
+    ["a mode in quotes", `acl:agent <${AGENT}>; acl:mode "http://www.w3.org/ns/auth/acl#Read"`],
+    ["a type in quotes", `a "http://www.w3.org/ns/auth/acl#Authorization"; acl:agent <${AGENT}>; acl:mode acl:Read`],
+  ])("reports %s as unknown: the server gives it to nobody", (_what, grant) => {
+    const type = grant.startsWith("a ") ? "" : "a acl:Authorization; ";
+    const turtle = `@prefix acl: <http://www.w3.org/ns/auth/acl#>.
+<#g> ${type}acl:accessTo <./>; acl:default <./>; ${grant}.`;
+    const rules = parseAcl(turtle, FOLDER_ACL, FOLDER, OWNER);
+    expect(rules.unknown).toEqual([FOLDER_ACL + "#g"]);
+    expect([rules.agents, rules.public, rules.authenticated]).toEqual([[], [], []]);
+  });
+
+  it("still understands a rule with a label beside its grants", () => {
+    const turtle = `@prefix acl: <http://www.w3.org/ns/auth/acl#>.
+<#g> a acl:Authorization; <http://www.w3.org/2000/01/rdf-schema#label> "The agent"; acl:accessTo <./>; acl:default <./>; acl:agent <${AGENT}>; acl:mode acl:Read.`;
+    expect(parseAcl(turtle, FOLDER_ACL, FOLDER, OWNER)).toMatchObject({ unknown: [], agents: [{ webId: AGENT, modes: ["read"] }] });
+  });
+
   it("reports a grant on some other resource as unknown", () => {
     const turtle = prefix + `<#x> a acl:Authorization; acl:agent <${AGENT}>;
       acl:accessTo <../elsewhere/>; acl:mode acl:Read.`;

@@ -25,7 +25,7 @@ import { authFetch } from "./auth";
 /** A request that failed, carrying the status and a machine-readable code. */
 export interface ConditionalError extends Error {
   status?: number;
-  code?: "conflict" | "not-found" | "read-failed" | "write-failed";
+  code?: "conflict" | "no-etag" | "not-found" | "read-failed" | "write-failed";
 }
 
 function fail(

@@ -33,6 +33,8 @@ export type PublishCode =
   | "no-control"
   /** The rules changed meanwhile (412): pressing again reads them afresh. */
   | "conflict"
+  /** The pod sent the rules without a version tag (ETag): saving could erase someone else's change. */
+  | "no-version-tag"
   /** The file is no longer there. */
   | "gone"
   /** The pod server uses other access rules than WAC (no `rel="acl"`). */
@@ -240,6 +242,7 @@ function aclFailure(err: unknown, what: string, reading: boolean): PublishError 
   // 403 is not "sign in again": signing in again gives the same 403. The signer can't change who reads it.
   if (e.status === 403) return new PublishError("no-control", `${what}: this account can't change who reads the file (403).`, 403);
   if (e.status === 412 || e.code === "conflict") return new PublishError("conflict", `${what}: the rules changed meanwhile.`, 412);
+  if (e.code === "no-etag") return new PublishError("no-version-tag", `${what}: ${message}`);
   if (e.status === 404) return new PublishError("gone", `${what}: the file is no longer there (404).`, 404);
   if (typeof e.status === "number") return new PublishError("refused", `${what} (${e.status}).`, e.status);
   if (/advertises no access-control document/.test(message)) return new PublishError("no-wac", message);
@@ -259,6 +262,18 @@ export interface MakePublicOptions {
 }
 
 /**
+ * What reaches a file with no rules of its own: the nearest folder above it that has rules decides, however far
+ * up, and folders above that one no longer count. None found is a refusal: writing would drop access unseen.
+ */
+async function rulesAbove(fileUrl: string, ownerWebId: string): Promise<Awaited<ReturnType<typeof getAccess>>> {
+  for (let url = new URL("./", fileUrl).href; ; url = new URL("../", url).href) {
+    const folder = await getAccess(url, ownerWebId);
+    if (!folder.inherited) return folder;
+    if (new URL(url).pathname === "/") throw new PublishError("rules-unknown", "No folder above the file has rules of its own; left alone.");
+  }
+}
+
+/**
  * Anyone can read one file, and only that (Story 14.4 AC3, #12). A helper that
  * takes the resource: 14.6 reuses it for a logo. The rules are the file's own
  * `.acl`, hand-written by acl.ts (kit ADR 003): the target is the file's own name,
@@ -269,7 +284,7 @@ export interface MakePublicOptions {
  * - Public Read and nothing more: a file anyone (or anyone signed in) can already
  *   change is refused, never reported as "read only".
  * - Asks first: already public, nothing is written (a retry resumes).
- * - A file with no rules of its own gets a copy of what its folder passes on
+ * - A file with no rules of its own gets a copy of what the nearest folder with rules passes on
  *   (other agents, and the real owner if the signer isn't), plus public Read: a
  *   new `.acl` replaces inheritance, so nothing that reached the file is lost.
  * - The proof is a stranger's read: no credentials, exactly 200, no redirect, and
@@ -299,8 +314,8 @@ export async function makePublic(resourceUrl: string, ownerWebId: string, option
     if (access.unknown.length) throw new PublishError("rules-unknown", "The file's rules hold something this app does not understand; left alone.");
     try {
       if (access.inherited) {
-        // What the folder passes on reaches the file today; the new .acl must keep it.
-        const folder = await inTime(getAccess(new URL("./", resourceUrl).href, ownerWebId), what);
+        // What a folder above passes on reaches the file today; the new .acl must keep it.
+        const folder = await inTime(rulesAbove(resourceUrl, ownerWebId), what);
         if (folder.unknown.length) throw new PublishError("rules-unknown", "The folder's rules hold something this app does not understand; left alone.");
         if (wider(folder.inherits.public, folder.inherits.authenticated)) {
           throw new PublishError("rules-wider", "Anyone (or anyone signed in) can already change what is in this folder; left alone.");
