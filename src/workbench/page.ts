@@ -1111,6 +1111,7 @@ export function renderPage(root: HTMLElement, base: Tree, opts: PageOptions): Pa
         case "rules-wider": return ui("uiPublicWider");
         case "no-control": return ui("uiPublicNoControl");
         case "conflict": return ui("uiPublicConflict");
+        case "no-version-tag": return ui("uiPublicNoTag");
         case "gone": return ui("uiPublicGone");
         case "no-wac": return ui("uiPublicNoWac");
         // Already public and still unreadable: pressing again won't help, so the line doesn't say to.
@@ -1329,7 +1330,7 @@ export function renderPage(root: HTMLElement, base: Tree, opts: PageOptions): Pa
       const code = err instanceof PublishError ? err.code : "refused";
       const keys = {
         "too-large": "uiLogoTooLarge", "not-image": uploading ? "uiLogoNotImage" : "uiLogoBadAddress", taken: "uiLogoTaken",
-        "not-public": "uiLogoNotPublic", expired: "uiLogoExpired", "no-control": "uiLogoNoAccess", conflict: "uiLogoConflict",
+        "not-public": "uiLogoNotPublic", "no-version-tag": "uiLogoNoTag", expired: "uiLogoExpired", "no-control": "uiLogoNoAccess", conflict: "uiLogoConflict",
         unreachable: "uiLogoUnreachable", unconfirmed: "uiLogoUnconfirmed",
       } as const;
       logo = { ...logo, status: "failed", message: ui(keys[code as keyof typeof keys] ?? "uiLogoRefused") };

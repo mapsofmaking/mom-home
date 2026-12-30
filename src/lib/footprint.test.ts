@@ -18,7 +18,7 @@ const WRITE =
  * what it leaves on the pod (or that it leaves nothing), then update this count.
  */
 const WRITE_SITES: Record<string, number> = {
-  "lib/acl.ts": 7, // kit WAC helpers: the space's rules (space-acl)
+  "lib/acl.ts": 6, // kit WAC helpers: the space's rules (space-acl)
   "lib/conditional.ts": 2, // kit conditional write: used by the settings file and the index entries
   "lib/hours.ts": 1, // space-file: changeStatement, one statement (hours, logo)
   "lib/move.ts": 1, // space-file: moveSpace, the address and the pin in one patch

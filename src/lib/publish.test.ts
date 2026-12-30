@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("./auth", () => ({ authFetch: vi.fn() }));
 import { authFetch } from "./auth";
+import { removeOwnRules, setAccess } from "./acl";
 import { makePublic, makeSpacePublic, PublishError, readSpaceFile, spaceFileUrl, spaceIsPublic, writeSpaceFile } from "./publish";
 import { spaceFile } from "./spacefile";
 
@@ -160,6 +161,7 @@ describe("makeSpacePublic (14.4 S2, #12; kit ADR 003)", () => {
   let headStatus: number;
   let link: boolean;
   let aclStatus: number | null;
+  let tags: boolean;
   let putStatus: number | null;
   let writes: { url: string; headers: Record<string, string>; body: string }[];
   const anon = (status = 200, body = mine, redirected = false): typeof fetch => async () => {
@@ -174,6 +176,7 @@ describe("makeSpacePublic (14.4 S2, #12; kit ADR 003)", () => {
     headStatus = 200;
     link = true;
     aclStatus = null;
+    tags = true;
     putStatus = null;
     writes = [];
     vi.mocked(authFetch).mockReset();
@@ -186,7 +189,7 @@ describe("makeSpacePublic (14.4 S2, #12; kit ADR 003)", () => {
       }
       if (aclStatus && method === "GET") return new Response("", { status: aclStatus });
       if (url === ROOT_ACL && method === "GET") return new Response(rootAcl, { status: 200, headers: { ETag: '"r1"' } });
-      if (url === ACL && method === "GET") return acl === null ? new Response("", { status: 404 }) : new Response(acl, { status: 200, headers: { ETag: '"v1"' } });
+      if (url === ACL && method === "GET") return acl === null ? new Response("", { status: 404 }) : new Response(acl, { status: 200, headers: tags ? { ETag: '"v1"' } : {} });
       if (method === "PUT") {
         if (putStatus) return new Response("", { status: putStatus });
         const headers = init!.headers as Record<string, string>;
@@ -231,6 +234,21 @@ describe("makeSpacePublic (14.4 S2, #12; kit ADR 003)", () => {
     expect(writes[0].headers["If-Match"]).toBe('"v1"');
     expect(writes[0].body).toContain(`acl:agent <${FRIEND}>`);
     expect(writes[0].body).toContain("acl:agentClass foaf:Agent");
+  });
+
+  it("without a version tag, never writes over the file's own rules, and says why", async () => {
+    tags = false;
+    acl = P + own + `<#friend> a acl:Authorization; acl:agent <${FRIEND}>; acl:accessTo <./space.ttl>; acl:mode acl:Read, acl:Write.\n`;
+    const before = acl;
+    await expect(makeSpacePublic(FILE, OWNER, anon())).rejects.toMatchObject({ code: "no-version-tag", message: expect.stringMatching(/no version tag.*could erase their changes/) });
+    await expect(setAccess(FILE, OWNER, { agents: [], public: ["read"], authenticated: [] }, null)).rejects.toMatchObject({ code: "no-etag" });
+    await expect(removeOwnRules(FILE, null)).rejects.toMatchObject({ code: "no-etag" });
+    expect(writes).toHaveLength(0);
+    expect(acl).toBe(before);
+    // Rules that do not exist yet are still made: create-only, so nothing is written over.
+    acl = null;
+    expect(await makeSpacePublic(FILE, OWNER, anon())).toEqual({ status: "made-public" });
+    expect(writes[0].headers["If-None-Match"]).toBe("*");
   });
 
   it("refuses a file anyone, or anyone signed in, can already change: read and only that", async () => {

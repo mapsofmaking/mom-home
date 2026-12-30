@@ -405,6 +405,22 @@ function changedMeanwhile(url: string): ConditionalError {
   return err;
 }
 
+/** Rules of its own, read without a version tag: a change by someone else would go unseen, so nothing is written. */
+export function noVersionTag(url: string): ConditionalError {
+  const err = new Error(
+    `The access rules of ${url} were not saved: there is no version tag (ETag) from the server for them, ` +
+      "so there is no way to tell whether someone else changed them in the meantime, and saving could erase their changes."
+  ) as ConditionalError;
+  err.code = "no-etag";
+  return err;
+}
+
+/** Writes over rules just read, never blind: home's writeIfMatch sends no If-Match without an ETag. */
+async function overwrite(resourceUrl: string, current: ResourceAccess, body: string): Promise<void> {
+  if (!current.etag) throw noVersionTag(resourceUrl);
+  await writeIfMatch(current.aclUrl, body, current.etag);
+}
+
 /**
  * Writes the whole intended state of a resource's rules (the permissions
  * panel's Save), only if they are still what the screen showed: `basedOn` is
@@ -433,7 +449,7 @@ export async function setAccess(
   });
   try {
     if (current.inherited) await createOnly(current.aclUrl, body);
-    else await writeIfMatch(current.aclUrl, body, current.etag);
+    else await overwrite(resourceUrl, current, body);
   } catch (err) {
     if ((err as ConditionalError).status === 412) throw changedMeanwhile(resourceUrl);
     throw err;
@@ -463,7 +479,7 @@ export async function removeOwnRules(resourceUrl: string, basedOn: string | null
   }
   const aclUrl = aclUrlFromLink(head.headers.get("link"), resourceUrl);
   if (!aclUrl) throw new Error(`${resourceUrl} advertises no access-control document.`);
-  if (!basedOn) throw changedMeanwhile(resourceUrl);
+  if (!basedOn) throw noVersionTag(resourceUrl);
   const res = await authFetch(aclUrl, { method: "DELETE", headers: { "If-Match": basedOn } });
   if (res.status === 412 || res.status === 404) throw changedMeanwhile(resourceUrl);
   if (!res.ok) {
@@ -553,7 +569,7 @@ async function updateAccess(
       if (current.inherited) {
         await createOnly(current.aclUrl, body);
       } else {
-        await writeIfMatch(current.aclUrl, body, current.etag);
+        await overwrite(resourceUrl, current, body);
       }
       return;
     } catch (err) {

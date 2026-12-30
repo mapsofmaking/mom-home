@@ -33,6 +33,8 @@ export type PublishCode =
   | "no-control"
   /** The rules changed meanwhile (412): pressing again reads them afresh. */
   | "conflict"
+  /** The pod sent the rules without a version tag (ETag): saving could erase someone else's change. */
+  | "no-version-tag"
   /** The file is no longer there. */
   | "gone"
   /** The pod server uses other access rules than WAC (no `rel="acl"`). */
@@ -240,6 +242,7 @@ function aclFailure(err: unknown, what: string, reading: boolean): PublishError 
   // 403 is not "sign in again": signing in again gives the same 403. The signer can't change who reads it.
   if (e.status === 403) return new PublishError("no-control", `${what}: this account can't change who reads the file (403).`, 403);
   if (e.status === 412 || e.code === "conflict") return new PublishError("conflict", `${what}: the rules changed meanwhile.`, 412);
+  if (e.code === "no-etag") return new PublishError("no-version-tag", `${what}: ${message}`);
   if (e.status === 404) return new PublishError("gone", `${what}: the file is no longer there (404).`, 404);
   if (typeof e.status === "number") return new PublishError("refused", `${what} (${e.status}).`, e.status);
   if (/advertises no access-control document/.test(message)) return new PublishError("no-wac", message);

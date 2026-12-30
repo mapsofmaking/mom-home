@@ -497,7 +497,7 @@ export function mountTool(box: HTMLElement, deps: ToolDeps): ToolHandle {
       s.status = "ready";
       const code = err instanceof PublishError ? err.code : "refused";
       const keys = {
-        "too-large": "uiLogoTooLarge", "not-image": "uiLogoNotImage", taken: "uiLogoTaken", "not-public": "uiLogoNotPublic",
+        "too-large": "uiLogoTooLarge", "not-image": "uiLogoNotImage", taken: "uiLogoTaken", "not-public": "uiLogoNotPublic", "no-version-tag": "uiLogoNoTag",
         expired: "uiLogoExpired", "no-control": "uiLogoNoAccess", conflict: "uiLogoConflict", unreachable: "uiLogoUnreachable",
         unconfirmed: "uiLogoUnconfirmed",
       } as const;

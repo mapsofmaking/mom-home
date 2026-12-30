@@ -343,7 +343,7 @@ describe("the logo, once the hours are in the file (14.6 S6, #41)", () => {
   });
 
   it("each refusal has its own line, and nothing else changes", async () => {
-    for (const [code, key] of [["too-large", "uiLogoTooLarge"], ["not-image", "uiLogoNotImage"], ["taken", "uiLogoTaken"], ["not-public", "uiLogoNotPublic"]] as const) {
+    for (const [code, key] of [["too-large", "uiLogoTooLarge"], ["not-image", "uiLogoNotImage"], ["taken", "uiLogoTaken"], ["not-public", "uiLogoNotPublic"], ["no-version-tag", "uiLogoNoTag"]] as const) {
       const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
       const { root, mapRead, draft } = visit("Mo 9-17", { upload: async () => { throw new PublishError(code, code); } });
       pick(root, png());

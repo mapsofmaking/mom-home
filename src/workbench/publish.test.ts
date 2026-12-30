@@ -191,6 +191,7 @@ describe("the public step (14.4 S2, #12)", () => {
       [new PublishError("rules-wider", "x"), keep.ui.uiPublicWider],
       [new PublishError("no-control", "x", 403), keep.ui.uiPublicNoControl],
       [new PublishError("conflict", "x", 412), keep.ui.uiPublicConflict],
+      [new PublishError("no-version-tag", "x"), keep.ui.uiPublicNoTag],
       [new PublishError("gone", "x", 404), keep.ui.uiPublicGone],
       [new PublishError("no-wac", "x"), keep.ui.uiPublicNoWac],
       [new PublishError("not-public", "x", 403, [], "already-public"), keep.ui.uiPublicBlocked.replace("{status}", "403")],

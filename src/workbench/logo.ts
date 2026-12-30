@@ -15,7 +15,7 @@ import { LOGO_TYPES } from "../lib/logo";
 export const LOGO_UI_KEYS = [
   "uiLogoLabel", "uiLogoUpload", "uiLogoHint", "uiLogoOr", "uiLogoPlaceholder", "uiLogoUseAddress", "uiLogoSaving",
   "uiLogoSaved", "uiLogoReplaced", "uiLogoSame", "uiLogoTooLarge", "uiLogoNotImage", "uiLogoBadAddress", "uiLogoTaken",
-  "uiLogoNotPublic", "uiLogoExpired", "uiLogoNoAccess", "uiLogoConflict", "uiLogoUnreachable", "uiLogoRefused",
+  "uiLogoNotPublic", "uiLogoNoTag", "uiLogoExpired", "uiLogoNoAccess", "uiLogoConflict", "uiLogoUnreachable", "uiLogoRefused",
   "uiLogoUnconfirmed", "uiLogoMapReading", "uiLogoMapRead", "uiLogoMapLate", "uiLogoMapDidntRead",
 ] as const;
 export type LogoUiKey = (typeof LOGO_UI_KEYS)[number];
