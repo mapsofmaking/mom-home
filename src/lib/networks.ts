@@ -34,17 +34,22 @@ export interface KnownNetwork {
 
 /**
  * The slug the map gives a name when a network registers (link_handler/utils.py `_slug`), to the letter: the network
- * that registers later under this name finds the spaces that named it. "" when nothing is left of it.
+ * that registers later under this name finds the spaces that named it. Accents go first (é is e): "Réseau" and
+ * "Reseau" are one network, and its address reads as its name. "" when nothing is left of it.
  */
-export const slugOf = (name: string): string => name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64);
+export const slugOf = (name: string): string => name.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64);
 
 /** Compared as a person reads it: "Repair Cafe", "repair-café" and "Repair Café" are one name. */
 export const fold = (text: string): string => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
 
-/** The networks whose name or slug holds what is typed; the whole list when nothing is. */
+/**
+ * The networks whose name or slug holds what is typed; the whole list when nothing is. The one that is the same
+ * network (below) is always among them: it stops the name from being added as new, so it has to be offered.
+ */
 export function matching(known: readonly KnownNetwork[], typed: string): KnownNetwork[] {
   const t = fold(typed);
-  return known.filter((n) => fold(n.name).includes(t) || fold(n.slug).includes(t));
+  const same = sameNetwork(known, typed);
+  return known.filter((n) => n === same || fold(n.name).includes(t) || fold(n.slug).includes(t));
 }
 
 /** The one network that is exactly what is typed, by name, slug or the slug a new one would get: never a second of the same. */

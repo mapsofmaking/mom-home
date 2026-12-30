@@ -34,9 +34,19 @@ describe("the map's networks", () => {
     expect(matching(KNOWN, "")).toHaveLength(4);
   });
 
+  it("a name added with accents is found again with or without them, once the map lists it under its slug", () => {
+    const listed = [net(slugOf("Réseau Bruxelles"), "Reseau Bruxelles"), net("stra-en", "Stra En")];
+    for (const typed of ["Réseau Bruxelles", "Reseau Bruxelles"]) {
+      expect(sameNetwork(listed, typed)).toBe(listed[0]);
+      expect(matching(listed, typed)).toEqual([listed[0]]);
+    }
+    // A letter with no plain form is the same address still: offered, never a name with no button at all.
+    expect(matching(listed, "Straßen")).toEqual([listed[1]]);
+  });
+
   it("makes the map's own slug (link_handler/utils.py _slug)", () => {
     expect(slugOf("  Makers & Co. (Gent) ")).toBe("makers-co-gent");
-    expect(slugOf("Réseau")).toBe("r-seau");
+    for (const name of ["Réseau Bruxelles", "Reseau Bruxelles", "Re\u0301seau Bruxelles"]) expect(slugOf(name)).toBe("reseau-bruxelles");
     expect(slugOf("…")).toBe("");
   });
 });
