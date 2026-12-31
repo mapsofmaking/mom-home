@@ -17,6 +17,7 @@ the README section is the declaration. Removing it all is
 | `space-acl` | own | the rules of `space.ttl` | anyone may read that one file |
 | `logo-file` | own | `logo` and its rules | the logo, readable by anyone; one address whatever its type |
 | `settings-file` | own | `settings/mom-home.ttl` | the fold, the tutorials seen |
+| `member-list` | own | `settings/mom-home-members.ttl` | a network's own list of members: names, towns, websites, emails; private, and checked to be before it is filled |
 | `readme-section` | entry | `settings/README.md` | home's section, between its markers; the whole file if home made it |
 | `public-index-entry` | entry | `settings/publicTypeIndex.ttl#mom-space` | where the space file is |
 | `private-index-entry` | entry | `settings/privateTypeIndex.ttl#mom-home-settings` | where the settings file is |

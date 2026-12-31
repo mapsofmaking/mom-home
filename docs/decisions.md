@@ -6,6 +6,17 @@ itself is tracked in issues and on the `mapsofmaking` org project; older story f
 
 Kit-level decisions (Solid, ACLs, sign-in) are ADRs in the kit repo; this file only records home's own.
 
+## 2026-12-31
+
+- **A network can add its own list of members** (asked by Jason), in "Welcome your members": a CSV or pasted lines,
+  looked over before anything is kept. Choices made while building it, open to review: the list holds other people's
+  addresses, so it lives in the network's pod, private (`settings/mom-home-members.ttl`: made empty, checked as a
+  stranger, then filled), and is compared with the map in the browser, never sent to it. Each member not yet naming
+  the network gets a message to copy, by where it stands: not on the map, on it from a list, or registered. As on
+  2026-11-20, Maps of Making sends nothing. Being on the list makes nobody a member: they ask, the network answers.
+  The list works before the collective is set up; the messages wait for the invitation link. Listed members are
+  not put on the map as suggested spaces: that is the map's side, and publishes a third party's details.
+
 ## 2026-12-16
 
 - **Setting a network up as a collective is a service, not a button** (Nicolas; amends the entry of 2026-12-15

@@ -338,6 +338,81 @@ Your space is on the map from a file. To claim your spot and keep it up to date 
 {claim}
 
 We'll answer your request."""@en ;
+  # The network's own list of members (2026-12-31): a CSV or pasted lines, kept private on its pod and compared with
+  # the map in the browser. Copy text only, as above. Being on the list makes nobody a member.
+  onb:uiListTitle "Your list of members"@en ;
+  onb:uiListLead "Add the spaces you know belong: you see who is on the map, and get a message to send each one."@en ;
+  onb:uiListPrivate "The list stays private in your pod, and nobody is contacted for you."@en ;
+  onb:uiListLabel "Paste your list, one member per line"@en ;
+  onb:uiListPlaceholder """name, city, country, website, email
+Example Lab, Ghent, BE, https://example.org, hello@example.org"""@en ;
+  onb:uiListRead "Read this list"@en ;
+  onb:uiListFile "Choose a CSV file"@en ;
+  onb:uiListLoading "Looking for your list."@en ;
+  onb:uiListFound "{count} members read. Nothing is kept yet."@en ;
+  onb:uiListFoundOne "One member read. Nothing is kept yet."@en ;
+  onb:uiListMore "And {count} more."@en ;
+  onb:uiListSkipped "Left out, no name on these lines: {lines}."@en ;
+  onb:uiListPartial "Kept without a website or email that can't be read, on these lines: {lines}."@en ;
+  onb:uiListAdd "Add to my list"@en ;
+  onb:uiListCancel "Cancel"@en ;
+  onb:uiListSaving "Writing to your pod."@en ;
+  onb:uiListSaved "Saved in your pod."@en ;
+  onb:uiListEmpty "No name found in there. Put one member per line, the name first."@en ;
+  onb:uiListTooBig "That's too long for one list: {max} members or 1 MB at most. Nothing was changed."@en ;
+  onb:uiListNotText "That looks like a spreadsheet file. Save it as CSV in your spreadsheet, then choose that file."@en ;
+  onb:uiListPublic "Your pod lets anyone read the settings folder, so your members' details were not written there. Change who can see it in the backoffice, then try again."@en ;
+  onb:uiListUnreadable "The list on your pod was changed by hand and can't be read here, so it was left alone. Fix or delete settings/mom-home-members.ttl in the backoffice."@en ;
+  onb:uiListExpired "Your session ended. Sign in again; your list on the pod hasn't changed."@en ;
+  onb:uiListRefused "Your pod said no, so your list hasn't changed. Try again in a moment."@en ;
+  onb:uiListUnreachable "The pod isn't answering. Try again in a moment."@en ;
+  onb:uiListRetry "Try again"@en ;
+  onb:uiListSummary "On your list: {count}. On the map: {on}. Not yet: {off}."@en ;
+  onb:uiListMapLoading "Comparing with the map."@en ;
+  onb:uiListMapFailed "The map didn't answer, so this can't say who is on it. Your list is safe; reload to try again."@en ;
+  onb:uiListOnMap "on the map"@en ;
+  onb:uiListNotOnMap "not yet"@en ;
+  onb:uiListSaysSo "Already says it's part of {name}: see above."@en ;
+  onb:uiListNoLink "The messages to send show here once your invitation is ready."@en ;
+  onb:uiListShowAll "Show all {count}"@en ;
+  onb:uiListCopy "Copy a message"@en ;
+  onb:uiListCopied "Copied. Send it yourself."@en ;
+  onb:uiListCopyFailed "This browser didn't allow the copy."@en ;
+  onb:uiListRemove "Remove"@en ;
+  onb:uiListClear "Remove the whole list"@en ;
+  onb:uiListRemoved "Removed: {count}."@en ;
+  onb:uiListUndo "Undo"@en ;
+  onb:uiListMessageNew """Hello {member},
+
+{network} is on Maps of Making, a map of makerspaces that each space keeps up to date itself. You're one of our members and not on it yet.
+
+Put your space on the map here. You describe it once, and get a file of your own, kept in your own online storage (a pod):
+{home}
+
+Then ask to join {network} here:
+{link}
+
+We'll answer your request."""@en ;
+  onb:uiListMessageUnclaimed """Hello {member},
+
+{network} is on Maps of Making, a map of makerspaces. Your space is there too, from a list: nobody has registered it yet.
+
+Make it yours and keep it up to date here (it fills in from the map):
+{claim}
+
+Then ask to join {network} here:
+{link}
+
+We'll answer your request."""@en ;
+  onb:uiListMessageOnMap """Hello {member},
+
+{network} is on Maps of Making, and so are you:
+{card}
+
+To show you're one of our members, ask to join here:
+{link}
+
+We'll answer your request."""@en ;
   onb:doneWhen """ASK { ?c a sc:Collective ; sc:roster ?roster ; ldp:inbox ?inbox }  # in collective.ttl at the pod root, or config.ttl (the layout before); the roster and the inbox it names exist (followed, never assumed: Maakbib's roster is collective/members.ttl)""" .
 
 :change a onb:Tile ;

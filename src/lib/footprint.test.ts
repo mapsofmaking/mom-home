@@ -20,6 +20,7 @@ const WRITE =
 const WRITE_SITES: Record<string, number> = {
   "lib/acl.ts": 7, // kit WAC helpers: the space's rules (space-acl)
   "lib/conditional.ts": 2, // kit conditional write: used by the settings file and the index entries
+  "lib/memberlist.ts": 2, // member-list: made empty and checked private, then each change
   "lib/hours.ts": 1, // space-file: changeStatement, one statement (hours, logo)
   "lib/move.ts": 1, // space-file: moveSpace, the address and the pin in one patch
   "lib/logo.ts": 2, // logo-file, and taking back one it made when a later step fails (its rules through publish.ts makePublic, schema:logo through hours.ts)

@@ -44,6 +44,8 @@ import { isMapId } from "./lib/map-read";
 import { makeSpacePublic, PublishError, readSpaceAt, readSpaceFile, spaceFileUrl, spaceIsPublic, writeSpaceFile } from "./lib/publish";
 import { registerSpace, spacesInPublicIndex } from "./lib/typeindex";
 import { readCollective, readRoster, type CollectiveState } from "./lib/collective";
+import { readMapSpaces } from "./lib/map-match";
+import { changeMemberList, readMemberList } from "./lib/memberlist";
 import { markMembers, readMembers } from "./lib/members";
 import { forKind } from "./tree/kind";
 import type { Draft } from "./workbench/previews";
@@ -264,6 +266,12 @@ function renderWorkbenchView(
           load: () => readCollective(pod.root),
           // #74: the spaces the map counts as members, by the network's own file address; then who the roster lists.
           members: async (collective) => markMembers(await readMembers(spaceFileUrl(pod.root)), () => readRoster(collective, pod.root)),
+          // The network's own list, private on its pod, compared with the map in the browser.
+          list: {
+            read: () => readMemberList(pod.root),
+            change: (change) => changeMemberList(pod.root, change).then((list) => (void keepReadme(pod.root), list)),
+            spaces: () => readMapSpaces(),
+          },
         }
       : undefined,
     // The file as the pod held it at sign-in: tile C shows it before the first change (C1).

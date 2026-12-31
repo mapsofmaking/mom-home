@@ -64,6 +64,13 @@ export const FOOTPRINT: readonly FootprintMark[] = [
     writtenBy: ["settings/home.ts:changeHomeSettings"],
   },
   {
+    id: "member-list",
+    kind: "own",
+    where: `settings/${SESSION_ID}-members.ttl`,
+    what: "for a network: the list of members you added, with the towns, websites and emails you gave; private to you",
+    writtenBy: ["lib/memberlist.ts:changeMemberList"],
+  },
+  {
     id: "readme-section",
     kind: "entry",
     where: "settings/README.md",
