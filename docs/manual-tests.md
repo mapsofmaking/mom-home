@@ -17,7 +17,7 @@ Copy this block into the repo (or the app's own README) when you complete a run.
 A finished run is what backs the claim that the kit works.
 
 ```
-core version: 0.3.2          (solid-kit-core, from package.json)
+core version: 0.4.0          (solid-kit-core, from package.json)
 app commit  : da2ab94
 provider    : https://pod.nicolasdb.eu/
 browser     : 
@@ -484,6 +484,50 @@ with that WebID already checked: one click to continue.
 - **9 Dec 2026, core 0.3.0** (production; app commit not recorded): (a)–(d) all passed (Nicolas).
 - (e) not yet run here; the same behaviour passed on the backoffice's dev copy against `pod.nicolasdb.eu`, 9 Dec 2026.
 - (f) not yet run here (live on core 0.3.2 since 9 Dec, `da2ab94`); passed on the backoffice's dev copy, 9 Dec 2026.
+
+## 18 · Home settings saved from two tabs (solid-kit-core 0.4)
+
+Production once it runs core 0.4.0, 1541×751, Chrome or Chromium. The one setting the screen saves is whether "What
+you can do" is folded (`settings/mom-home.ttl`, `onb:folded`), so two tabs change the same setting and the last save
+wins. The test is that a tab never saves over a version it has not read. That a save keeps the file's other lines is
+covered by `home.test.ts`, not here.
+
+**Before (a):** open home in two separate windows (tab 1, tab 2), signed in with the same WebID; if tab 2 opens
+signed out, sign in there. In tab 1 press "Fold", then "Unfold tiles" (if it opened folded, only "Unfold tiles"), so
+the file exists and says `false`. Reload tab 2: it opens unfolded. In both, open the developer tools, network tab,
+filter `mom-home.ttl`. Ignore any `OPTIONS` request.
+
+**(a) One after the other.** **Do:** in tab 1 press "Fold" and wait for its `PUT`. In tab 2, without reloading, press
+"Fold", wait for its `PUT`, then "Unfold tiles". **Expect:** every press sends one `GET`, then one `PUT` whose
+`If-Match` is the `ETag` of that `GET`; no 412. Tab 2's first `GET` already says `onb:folded true`: tab 1's save. Tab 1
+stays folded on screen: a tab reads the file only when it loads or saves. Do not reload; (b) starts from here.
+
+**(b) Both at once: the refused tab reads again.** In tab 1's developer tools, Sources, "XHR/fetch Breakpoints", add
+`mom-home.ttl`: tab 1 now stops before each request to the file. Do not leave a `PUT` stopped for more than a few
+seconds: it is already signed, and the pod may refuse an old signature (a 401: start again). If tab 2 freezes while tab 1 is
+stopped, use a second browser signed in to the same pod as tab 2.
+**Do:** in tab 1 press "Unfold tiles"; it stops before the `GET`. Resume once; it stops before the `PUT`. In tab 2
+press "Fold" and wait for its `PUT`. In tab 1 resume until it no longer stops. **Expect:** tab 1 sends `GET`, `PUT`
+(412), `GET`, `PUT` (accepted). Its first `GET` says `onb:folded false`, the second `onb:folded true` (tab 2's save) with
+another `ETag`, which the last `PUT` sends as `If-Match`. No "Could not keep the fold" in the console. Remove the
+breakpoint and reload both tabs: both unfolded, tab 1's choice, the last one saved.
+
+**(c) Refused twice: tab 1 gives up.** **Do:** after (b), both tabs unfolded, put the breakpoint back in tab 1. In tab
+1 press "Fold", resume once (stopped before the `PUT`). In tab 2 press "Fold", wait for its `PUT`. In tab 1 resume
+twice: the 412, then the second `GET`; it is stopped before its second `PUT`. In tab 2 press "Unfold tiles", wait for its
+`PUT`. In tab 1 resume. **Expect:** tab 1's second `PUT` is a 412 too, and no third try. Tab 1's console says "Could not keep the
+fold in settings/mom-home.ttl:", with "keeps changing under us — the edit was not applied." Nothing shows on the page:
+"Your pod didn't take that change. It holds for this visit." is for screen readers only. Tab 1 stays folded; remove
+the breakpoint and reload it: unfolded, tab 2's choice, not erased.
+
+**(d) The very first save, from both.** Needs a throwaway account (`zz-`) that never pressed "Fold", so the file does
+not exist. **Do:** open both tabs as it, both unfolded, then put the breakpoint in tab 1. In tab 1 press "Fold",
+resume once: the `GET` is a 404 and it is stopped before a `PUT` with `If-None-Match: *`. In tab 2 press "Fold",
+wait for its `PUT`, then "Unfold tiles", and wait for that `PUT`. In tab 1 resume until it no longer stops.
+**Expect:** tab 1's first `PUT` is a 412: it does not replace the file tab 2 made. Then a `GET` that says
+`onb:folded false` and a `PUT` with `If-Match`, accepted. Remove the breakpoint and reload both: both folded.
+
+**Observed:**
 
 ## UX review
 
