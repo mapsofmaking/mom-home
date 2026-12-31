@@ -112,4 +112,11 @@ export const FOOTPRINT: readonly FootprintMark[] = [
     what: "the address of your space's file, and the map's copy of what it read there",
     writtenBy: ["lib/onmap.ts:putOnMap", "lib/onmap.ts:rereadOnMap"],
   },
+  {
+    id: "feedback-report",
+    kind: "outside",
+    where: "Maps of Making's feedback service",
+    what: "the reports you sent with \"Report a problem\", with your email, your WebID and the picture if you left it in",
+    writtenBy: ["report/send.ts:sendReport"],
+  },
 ];

@@ -24,6 +24,7 @@ the README section is the declaration. Removing it all is
 | `profile-links` | plumbing | the profile | `solid:publicTypeIndex`, `pim:preferencesFile`, added only if missing |
 | `account` | outside | the pod server | the account and pod, when made in home (tile B) |
 | `map-registration` | outside | the map | the file's address, and the map's copy of it |
+| `feedback-report` | outside | Maps of Making's feedback service | the reports sent with "Report a problem": the message, email, WebID, page, browser, last errors, and the picture if it was left in |
 
 Until 2026-12-15 home also set networks up as collectives: `inbox/`,
 `membres.ttl`, `config.ttl`, their rules, and one `rdfs:seeAlso` line in

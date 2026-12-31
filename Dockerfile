@@ -10,11 +10,13 @@ WORKDIR /src
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
-RUN npm run build
+# The commit, sent with a report ("appVersion"): which version someone was on.
+ARG REVISION=
+RUN VITE_REVISION="$REVISION" npm run build
 
 FROM nginx:1.29-alpine
 COPY deploy/nginx-site.conf /etc/nginx/conf.d/default.conf
-COPY deploy/docker-entrypoint.d/40-client-id.sh /docker-entrypoint.d/
+COPY deploy/docker-entrypoint.d/40-client-id.sh deploy/docker-entrypoint.d/41-report.sh /docker-entrypoint.d/
 COPY --from=build /src/dist /usr/share/nginx/html
 # 127.0.0.1, not localhost: busybox resolves localhost to ::1 first, and nginx
 # here listens on IPv4 only, so the check failed on a healthy site.

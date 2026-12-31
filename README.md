@@ -74,3 +74,7 @@ CI builds one image on every push to `main` and publishes it as
    the map (`maps-web`). It needs DNS for `home.mapsofmaking.org` first.
 4. On the server (`/srv/mom-home`), `.env` beside `docker-compose.yml` sets
    `HOME_TAG`.
+5. The same `.env` turns on "Report a problem" (`FEEDBACK_URL`, the feedback
+   service's address) and usage statistics (`POSTHOG_KEY`, the PostHog
+   *project* key, `phc_…`; the project must be on PostHog's EU servers).
+   Empty, that part is off. In dev: `VITE_FEEDBACK_URL` and `VITE_POSTHOG_KEY`.

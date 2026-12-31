@@ -18,6 +18,7 @@ import "./styles/theme.css";
 import "./styles/patterns.css";
 import "./styles/editorial.css";
 import "./styles/home.css";
+import "./styles/report.css";
 import { completeLogin, discoverOidcIssuer, endAppSession, identities, loginWithIdentifier, logout, switchTo } from "./lib/auth";
 import { leavingForProvider, switchTarget } from "./lib/switch";
 import { defineSolidAccount, type SwitchChoice } from "solid-kit-core";
@@ -48,6 +49,9 @@ import { markMembers, readMembers } from "./lib/members";
 import { forKind } from "./tree/kind";
 import type { Draft } from "./workbench/previews";
 import type { Tree } from "./tree/parse";
+import { mountReport, type ReportHandle } from "./report/button";
+import { forgetErrors, watchErrors } from "./report/errors";
+import { loadSettings } from "./report/settings";
 
 const app = document.querySelector<HTMLDivElement>("#app")!;
 
@@ -294,16 +298,23 @@ function renderWorkbenchView(
   focusView(app);
 }
 
+/** Who was signed in, what was read from their pod, and their half-written report. */
+function forgetPerson(): void {
+  report?.forget();
+  forgetErrors();
+  podRoot = null;
+  currentWebId = null;
+  clearPodMade();
+  forgetReads();
+}
+
 /**
  * This tab forgets the person, before the session ends either way (sign-out or a switch): pod data must not
  * outlive the session. A settings write still in flight needs the session, so it lands (or fails) first.
  */
 async function leave(): Promise<void> {
   await writes.catch(() => {});
-  podRoot = null;
-  currentWebId = null;
-  clearPodMade();
-  forgetReads();
+  forgetPerson();
   done.clear();
   for (const k of Object.keys(draft)) delete (draft as Record<string, unknown>)[k];
   drafts.clear(DRAFT_ID);
@@ -564,6 +575,8 @@ function renderErrorView(webId: string, err: unknown): void {
     </main>
   `;
   document.querySelector<HTMLButtonElement>("#logout")!.addEventListener("click", async () => {
+    // Not leave(): what was typed before signing in was never published, and goes along to the next sign-in.
+    forgetPerson();
     await logout();
     renderLoginView();
   });
@@ -593,6 +606,14 @@ function renderTreeErrorView(err: unknown): void {
   });
   focusView(app);
 }
+
+/**
+ * "Report a problem" (src/report/): beside `#app`, so it is there on every screen, the ones that failed included.
+ * Its settings are read apart from the rest: a report must not wait for the tree or the pod.
+ */
+let report: ReportHandle | null = null;
+watchErrors();
+void loadSettings().then((settings) => (report = mountReport({ settings, webId: () => currentWebId })));
 
 trackInputModality();
 main();

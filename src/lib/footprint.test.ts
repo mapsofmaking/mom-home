@@ -30,6 +30,7 @@ const WRITE_SITES: Record<string, number> = {
   "lib/typeindex.ts": 8, // indexes, profile-links, public/private-index-entry
   "lib/spaceapi-read.ts": 1, // the map reads a file (#73): leaves nothing anywhere
   "settings/home.ts": 3, // settings-file, readme-section
+  "report/send.ts": 1, // a report the person sends (feedback-report): nothing on the pod
   "workbench/where.ts": 1, // the geocoder: leaves nothing anywhere
 };
 

@@ -18,6 +18,10 @@ services:
     environment:
       # Its Client ID Document's origin, with the trailing slash (40-client-id.sh).
       - PUBLIC_URL=${PUBLIC_URL:-https://home.mapsofmaking.org/}
+      # "Report a problem" and usage statistics (41-report.sh), set in .env. Empty: that part is off.
+      - FEEDBACK_URL=${FEEDBACK_URL:-}
+      # The project key (phc_…), which the page shows to everyone. Never a personal key (phx_…).
+      - POSTHOG_KEY=${POSTHOG_KEY:-}
     labels:
       app.name: "mom-home"
       app.description: "Maps of Making home: onboarding and workbench for space coordinators"

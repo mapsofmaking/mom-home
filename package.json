@@ -29,7 +29,9 @@
     "dompurify": "^3.4.16",
     "maplibre-gl": "5.9.0",
     "marked": "^18.1.0",
+    "modern-screenshot": "^4.7.0",
     "n3": "1.26.0",
+    "posthog-js": "^1.467.8",
     "solid-kit-core": "https://github.com/nicolasdb/solid-kit-core/releases/download/v0.3.2/solid-kit-core-0.3.2.tgz"
   }
 }
