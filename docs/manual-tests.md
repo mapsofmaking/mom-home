@@ -485,6 +485,25 @@ with that WebID already checked: one click to continue.
 - (e) not yet run here; the same behaviour passed on the backoffice's dev copy against `pod.nicolasdb.eu`, 9 Dec 2026.
 - (f) not yet run here (live on core 0.3.2 since 9 Dec, `da2ab94`); passed on the backoffice's dev copy, 9 Dec 2026.
 
+## 18 · A network's own list of members
+
+Production, signed in as a network's pod, "Welcome your members" open. Use made-up members only.
+
+**(a) A CSV.** **Do:** export a sheet with name, city, website and email from Excel or LibreOffice, "Choose a CSV
+file", then "Add to my list". **Expect:** the first five members and the count before anything is kept; then one row
+each, tagged "on the map" or "not yet"; names with accents intact.
+
+**(b) Private.** **Do:** open `settings/mom-home-members.ttl` at the pod's address in a private window. **Expect:**
+refused (401). In the network tab, no request to the map holds a name from the list.
+
+**(c) Messages.** **Do:** "Copy a message" for one of each kind. **Expect:** the links open home, or home filled in
+from the map (`?space=`), and the invitation in the backoffice.
+
+**(d) Undo, and coming back.** **Do:** remove one, undo, remove the whole list, undo, reload. **Expect:** the list as
+it was.
+
+**Observed:** not yet run.
+
 ## UX review
 
 Not machine-checkable. Answer these per release, about whatever screens the app

@@ -16,6 +16,7 @@ import type { Collective, CollectiveState } from "../lib/collective";
 import { PublishError } from "../lib/publish";
 import { claimLink, memberCard, type Member } from "../lib/members";
 import { bernard, esc } from "./html";
+import { mountMemberList, type MemberListDeps, type MemberListHandle } from "./memberlist";
 import { tileUi } from "./tilewords";
 
 export const WELCOME_UI_KEYS = [
@@ -36,6 +37,8 @@ export interface WelcomeDeps {
   load: () => Promise<CollectiveState>;
   /** The spaces the map counts as the network's members (#74), and where each stands, read once the tile is done. Absent: no list. */
   members?: (collective: Collective) => Promise<Member[]>;
+  /** The network's own list of members (workbench/memberlist.ts), on the pod. Absent: the tile doesn't offer it. */
+  list?: MemberListDeps;
   /** The pod says done: the page marks the tile done in this tab. */
   onDone?: () => void;
 }
@@ -182,6 +185,11 @@ export function mountWelcome(box: HTMLElement, deps: WelcomeDeps): WelcomeHandle
   const life = new AbortController();
   const s: State = { status: "loading", message: "", retry: false, link: "", copied: false,
     members: { status: "idle", list: [], copied: null } };
+  // The member list has its own box, put back after each drawing, so what is typed in it stays.
+  const listBox = document.createElement("section");
+  listBox.className = "wb-list";
+  listBox.setAttribute("aria-labelledby", "list-title");
+  let list: MemberListHandle | null = null;
 
   /**
    * Draws the state. Focus that was in the box stays in it: on what is said, else on the title. `drawn` runs before
@@ -190,6 +198,11 @@ export function mountWelcome(box: HTMLElement, deps: WelcomeDeps): WelcomeHandle
   const paint = (drawn?: () => void) => {
     const had = box.contains(document.activeElement);
     box.innerHTML = renderWelcome(deps.tile, s, deps.name);
+    // Once the pod has answered, whether or not the network is a collective yet: the list can be made before.
+    if (deps.list && (s.status === "none" || s.status === "incomplete" || s.status === "done")) {
+      list ??= mountMemberList(listBox, deps.tile, deps.name, deps.list);
+      box.append(listBox);
+    }
     drawn?.();
     if (had) (box.querySelector<HTMLElement>("#welcome-status") ?? box.querySelector<HTMLElement>(".wb-step-title"))?.focus();
   };
@@ -201,6 +214,7 @@ export function mountWelcome(box: HTMLElement, deps: WelcomeDeps): WelcomeHandle
     if (read.state !== "done") return paint();
     s.link = read.link;
     paint(deps.onDone);
+    list?.know({ link: s.link });
     void readMembers(read.collective);
   };
 
@@ -216,6 +230,7 @@ export function mountWelcome(box: HTMLElement, deps: WelcomeDeps): WelcomeHandle
     try {
       s.members.list = await deps.members(collective);
       s.members.status = "read";
+      list?.know({ members: new Set(s.members.list.map((m) => m.id)) });
     } catch (err) {
       console.warn("The network's members could not be read from the map:", err);
       s.members.status = "failed";
@@ -273,5 +288,10 @@ export function mountWelcome(box: HTMLElement, deps: WelcomeDeps): WelcomeHandle
   }, { signal: life.signal });
 
   void read();
-  return { destroy: () => life.abort() };
+  return {
+    destroy() {
+      list?.destroy();
+      life.abort();
+    },
+  };
 }

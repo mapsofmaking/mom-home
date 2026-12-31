@@ -243,9 +243,9 @@
 .wb-members { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-6); }
 .wb-member { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2) var(--space-10); align-items: center; padding: var(--space-10) var(--space-10); background: var(--surface-white); border: 1.5px solid var(--rule); }
 .wb-member p { margin: 0; overflow-wrap: anywhere; }
-.wb-member-name { display: flex; align-items: center; gap: var(--space-6); font-size: 14px; }
+.wb-member-name { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-6); font-size: 14px; }
 .wb-member-name a { font-weight: 600; }
-.wb-member-kind { font: 11px/1 var(--font-mono); text-transform: uppercase; letter-spacing: 0.04em; padding: 3px 6px; border: 1px solid var(--rule); color: var(--muted); }
+.wb-member-kind { flex: none; white-space: nowrap; font: 11px/1 var(--font-mono); text-transform: uppercase; letter-spacing: 0.04em; padding: 3px 6px; border: 1px solid var(--rule); color: var(--muted); }
 .wb-member-kind.is-pod { border-color: var(--ink); color: var(--ink); }
 .wb-member-act { grid-column: 2; grid-row: 1 / span 2; display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-2); }
 .wb-member-copied { font-size: 12px; color: var(--muted); }
@@ -257,6 +257,15 @@
 .wb-message-box p { margin: 0; overflow-wrap: anywhere; }
 .wb-message-link { font: 12px/1.4 var(--font-mono); color: var(--accent-2); }
 .wb-message .wb-aside { margin: var(--space-4) 0 0; font-size: 12px; }
+/* The network's own list of members, under them: the same rows, a quieter Remove. */
+.wb-list { display: flex; flex-direction: column; gap: var(--space-8); margin-top: var(--space-20); padding-top: var(--space-14); border-top: var(--stroke-rule) dashed var(--rule); }
+.wb-list > p, .wb-list-found > p, .wb-list-count, .wb-list-undo { margin: 0; }
+.wb-list #list-status:empty { display: none; }
+.wb-list-found, #list-rows { display: flex; flex-direction: column; gap: var(--space-8); }
+.wb-list-count { font-size: 14px; font-weight: 600; color: var(--ink); }
+.wb-list-preview { margin: 0; padding-left: var(--space-20); font-size: 13px; overflow-wrap: anywhere; }
+.wb-list-undo { display: flex; align-items: center; gap: var(--space-10); font-size: 13px; }
+.wb-list-remove { background: none; border: 0; padding: var(--space-4) 0; font-size: 12px; cursor: pointer; }
 
 /* Tile A's import (#73): the address and "Read it" on one line, the button as tall as the box; an empty status takes no room. */
 .wb-import { display: flex; flex-direction: column; gap: var(--space-6); }

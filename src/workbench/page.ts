@@ -95,6 +95,7 @@ import { moveIdle, moveWords, renderMovePanel, type MoveState } from "./move";
 import { findPlace as geocode, shortPlace } from "./where";
 import type { Tile } from "../tree/parse";
 import { mountTool, type ToolHandle } from "./tool";
+import type { MemberListDeps } from "./memberlist";
 import { mountWelcome, type WelcomeHandle } from "./welcome";
 import type { Collective, CollectiveState } from "../lib/collective";
 import type { Member } from "../lib/members";
@@ -184,7 +185,7 @@ export interface PageOptions {
    * The welcome tile (#69), signed in with a pod: the collective read from the pod. Absent: signed out, and the
    * tile says it needs the pod.
    */
-  welcome?: { load: () => Promise<CollectiveState>; members?: (collective: Collective) => Promise<Member[]> };
+  welcome?: { load: () => Promise<CollectiveState>; members?: (collective: Collective) => Promise<Member[]>; list?: MemberListDeps };
 }
 
 /** null: never set, the width decides. */
@@ -500,6 +501,7 @@ export function renderPage(root: HTMLElement, base: Tree, opts: PageOptions): Pa
         name: opts.draft.name ?? "",
         load: opts.welcome.load,
         members: opts.welcome.members,
+        list: opts.welcome.list,
         // The pod says done: the hexes say so in this tab too, as the next sign-in reads it from the pod.
         onDone: () => {
           if (doneNow().has(tile.id)) return;
