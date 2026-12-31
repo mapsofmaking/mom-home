@@ -5,7 +5,7 @@
 export const WORDS = {
   open: "Report a problem",
   title: "Report a problem",
-  lead: "Tell us what happened, or what you miss. The Maps of Making team reads every report.",
+  lead: "Tell us what happened, or what you miss. The Maps of Making team reads every report, and deletes it 12 months after answering.",
   message: "What happened?",
   messageHint: "What you were trying to do, and what you saw instead.",
   messageEmpty: "Write a few words first, so we know what to look at.",

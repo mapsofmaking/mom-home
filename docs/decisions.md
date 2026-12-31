@@ -21,7 +21,9 @@ Kit-level decisions (Solid, ACLs, sign-in) are ADRs in the kit repo; this file o
     which the question names: no page text, session recording, WebID or email. A no costs nothing and is asked
     once; the answer can be changed in the report form.
   - **A report and the statistics share no id** (Nicolas's review, 2026-12-30): next to an email and a WebID, the
-    visitor id would put a name on every earlier visit.
+    visitor id would put a name on every earlier visit. Jason agreed, 2026-12-31.
+  - **A report is deleted 12 months after it is answered** (Jason, 2026-12-31). The form says so and the feedback
+    service does it: change both together.
   - **Both are settings of the deploy** (`FEEDBACK_URL`, `POSTHOG_KEY` → `/report.json`): empty, neither shows.
   - The words are in `src/report/words.ts`, not in the tree: the button must work when the tree is what failed.
 
